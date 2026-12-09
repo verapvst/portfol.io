@@ -901,7 +901,8 @@ let currentPortfolioData = null;
 function setCurrentPortfolioData(data) { currentPortfolioData = data; }
 
 async function drillDown(type, id) {
-  const data = currentPortfolioData || getPortfolioData();
+  const data = currentPortfolioData;
+  if (!data) return; // nothing loaded yet - never fall back to the static mock
   let payload;
 
   switch (type) {

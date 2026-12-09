@@ -255,18 +255,18 @@ function geographyFromRows(rows) {
 }
 
 /** Current geography from the database (one function for both signed in
-    and out). Falls back to repository.js's frozen snapshot only if the
-    RPC is unavailable (migration not run / network) so the card never goes
-    blank. */
-async function loadGeography(fallback) {
+    and out). If the RPC fails or returns nothing, the geography is reported
+    as UNAVAILABLE (empty, live: false) - it used to fall back to a frozen,
+    hand-transcribed snapshot, which would have shown old country weights as
+    if they were current. */
+async function loadGeography() {
   try {
     const { data, error } = await window.db.rpc("public_portfolio_geography");
     if (!error && data && data.length) return { ...geographyFromRows(data), live: true };
-  } catch (err) { /* fall through */ }
+  } catch (err) { console.warn("Geography unavailable:", err); }
   return {
-    countries: fallback.countries, regions: fallback.regions,
-    notCountrySpecificWeight: fallback.notCountrySpecificWeight, proxyWeight: 0,
-    currency: [], live: false,
+    countries: [], regions: [], notCountrySpecificWeight: 100, proxyWeight: 0,
+    currency: [], currencyRows: [], live: false,
   };
 }
 
@@ -780,7 +780,6 @@ async function getPortfolioDataLive() {
   // ---------- Still-real, not-yet-migrated fields ----------
   // See this file's header comment - these three come from repository.js
   // on purpose, not as a shortcut.
-  const staticReal = getMockPortfolioData().analytics;
 
   const benchmarks = await loadBenchmarkSeries();
 
@@ -846,7 +845,7 @@ async function getPortfolioDataLive() {
   // Live-computed now (computeAssetClassAllocation() above), not
   // staticReal.assetClassAllocation - see that function's own comment.
   const assetClassAllocation = computeAssetClassAllocation(holdings, dbComposition);
-  const [geo, geographyDetail] = await Promise.all([loadGeography(staticReal), loadGeographyDetail()]);
+  const [geo, geographyDetail] = await Promise.all([loadGeography(), loadGeographyDetail()]);
 
   // ---------- Costs Engine (calculations.js - see that file's own
   // "Costs Engine" header comment for the full product-vs-cash-cost,
@@ -1108,7 +1107,7 @@ async function getPortfolioDataPublic() {
     .map((r) => ({ name: r.category, weight: r.weight_pct, tone: REGION_TONE[r.category] || "grey" }));
 
   const benchmarks = await loadBenchmarkSeries();
-  const geo = await loadGeography(getMockPortfolioData().analytics);
+  const geo = await loadGeography();
 
   const cashBucket = assetClassAllocation.find((a) => a.name === "Cash");
   const health = {
@@ -1220,43 +1219,115 @@ function getPortfolioDataPublicUnavailable(loadError) {
   };
 }
 
-/** The single entry point app.js calls - lets init() stay one call site
-    regardless of which backend actually answers it. Falls back to the
-    mock on a SIGNED-IN failure (only Vera sees that) so Overview never
-    renders blank; console.warn so a real bug doesn't hide silently. A
-    signed-out failure never falls back to the mock - see
-    getPortfolioDataPublicUnavailable()'s own comment for why. */
+/** Small shared cache for loaded portfolio data.
+    - PUBLIC data (percentages only) is kept in sessionStorage, so moving
+      between pages (each page is a full reload) does not re-run the ~8
+      queries every time, and a failed load can fall back to the last
+      verified copy with its timestamp.
+    - PRIVATE data is kept in memory only (never written to browser storage):
+      it is not reused across page loads, only within one.
+    Cleared on sign-in/sign-out. */
+window.DataCache = (function () {
+  const PREFIX = "pf:cache:";
+  const VER = (document.currentScript && document.currentScript.src.match(/[?&]v=(\d+)/) || [])[1] || "0";
+  const mem = new Map();
+  const persistent = (scope) => scope === "public";
+  function read(scope) {
+    if (mem.has(scope)) return mem.get(scope);
+    if (!persistent(scope)) return null;
+    try {
+      const raw = sessionStorage.getItem(PREFIX + scope);
+      if (!raw) return null;
+      const e = JSON.parse(raw);
+      if (e.ver !== VER) return null;
+      mem.set(scope, e);
+      return e;
+    } catch (_) { return null; }
+  }
+  return {
+    get(scope, ttlMs) { const e = read(scope); return e && Date.now() - e.at <= ttlMs ? e : null; },
+    getStale(scope) { return read(scope); },
+    set(scope, data) {
+      const e = { at: Date.now(), ver: VER, data };
+      mem.set(scope, e);
+      if (persistent(scope)) { try { sessionStorage.setItem(PREFIX + scope, JSON.stringify(e)); } catch (_) { /* quota: memory copy still works */ } }
+    },
+    clearAll() {
+      mem.clear();
+      try { Object.keys(sessionStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => sessionStorage.removeItem(k)); } catch (_) {}
+    },
+  };
+})();
+
+/** Visible data-status banner: shown whenever the numbers on screen are NOT a
+    fresh, verified load (last verified copy after a failure, or nothing
+    available). Silent when everything is fine. */
+function showDataStatusBanner(meta) {
+  let el = document.getElementById("data-status-banner");
+  const unavailable = meta.source === "public-unavailable" || meta.source === "unavailable";
+  if (!meta.stale && !unavailable) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "data-status-banner";
+    el.className = "data-warning-banner";
+    el.setAttribute("role", "status");
+    el.style.cssText = "margin:12px auto;max-width:1100px;";
+    const host = document.querySelector("main") || document.body;
+    host.prepend(el);
+  }
+  const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  if (meta.stale) {
+    const when = new Date(meta.stale.asOf).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+    el.innerHTML = `<b>Live data unavailable</b> - showing the last verified data, loaded ${when}. Numbers may be out of date.`;
+  } else {
+    el.innerHTML = `<b>Portfolio data unavailable</b> - couldn't load it right now, so nothing is shown rather than guessing.${meta.loadError ? `<br><small>${esc(meta.loadError)}</small>` : ""}`;
+  }
+}
+
+/** The single entry point every page calls. Order of preference:
+      1. a recent cached copy (same user, same browser tab/session) - makes
+         moving between pages free instead of re-running ~8-20 queries;
+      2. the live load (signed in: your own data; signed out: the public RPCs);
+      3. if that fails: the LAST VERIFIED copy, flagged metadata.stale with its
+         timestamp (a banner says so);
+      4. if there is none: an explicit "unavailable" state.
+    It NEVER falls back to mock / hand-transcribed numbers - not for a failed
+    load, not when the database client is missing. */
+const PORTFOLIO_CACHE_TTL_MS = { public: 5 * 60 * 1000, private: 2 * 60 * 1000 };
+
 async function loadPortfolioDataAuto() {
-  if (window.db && currentUser()) {
-    try {
-      return await getPortfolioDataLive();
-    } catch (err) {
-      console.warn("Supabase data load failed, falling back to mock:", err);
-      // Signed in, but the live fetch failed - tagged distinctly from the
-      // legitimate signed-out fallback below (metadata.source stays
-      // "mock" there) so a page can tell "you're genuinely on Showcase
-      // mock data" apart from "you're signed in, but silently looking at
-      // stale mock data because something broke" - those look identical
-      // otherwise, which is exactly what made a real Supabase edit
-      // (updated valuations) appear to do nothing.
-      const fallback = getMockPortfolioData();
-      fallback.metadata.source = "mock-fallback-error";
-      fallback.metadata.loadError = err.message || String(err);
-      return fallback;
-    }
+  const user = typeof currentUser === "function" ? currentUser() : null;
+  const scope = user ? `private-${user.id}` : "public";
+  const ttl = user ? PORTFOLIO_CACHE_TTL_MS.private : PORTFOLIO_CACHE_TTL_MS.public;
+
+  const fresh = window.DataCache && window.DataCache.get(scope, ttl);
+  if (fresh) {
+    fresh.data.metadata.fromCache = { at: fresh.at };
+    return fresh.data;
   }
-  if (window.db) {
-    try {
-      return await getPortfolioDataPublic();
-    } catch (err) {
-      // Signed-out AND the public RPC path failed (0015's functions not
-      // deployed yet, a real error, etc.) - never fall back to the real
-      // mock data here (see getPortfolioDataPublicUnavailable()).
-      console.warn("Public portfolio data load failed:", err);
-      return getPortfolioDataPublicUnavailable(err);
+
+  const fail = (err) => {
+    const stale = window.DataCache && window.DataCache.getStale(scope);
+    if (stale) {
+      console.warn("Live data load failed - showing the last verified copy:", err);
+      stale.data.metadata.stale = { asOf: stale.at, error: err.message || String(err) };
+      return stale.data;
     }
+    console.warn("Portfolio data load failed and there is no earlier copy:", err);
+    const unavailable = getPortfolioDataPublicUnavailable(err);
+    if (user) unavailable.metadata.source = "unavailable";
+    return unavailable;
+  };
+
+  if (!window.db) return fail(new Error(window.dbUnavailableReason || "Database client isn't available."));
+  try {
+    const data = user ? await getPortfolioDataLive() : await getPortfolioDataPublic();
+    data.metadata.fetchedAt = new Date().toISOString();
+    if (window.DataCache) window.DataCache.set(scope, data);
+    return data;
+  } catch (err) {
+    return fail(err);
   }
-  return getMockPortfolioData();
 }
 
 /** Concurrent callers for the same user share ONE load (page code reaches this
@@ -1270,7 +1341,9 @@ function getPortfolioDataAuto() {
   const key = (typeof currentUser === "function" && currentUser()?.id) || "public";
   if (autoLoadInflight && autoLoadKey === key) return autoLoadInflight;
   autoLoadKey = key;
-  const p = loadPortfolioDataAuto().finally(() => { if (autoLoadInflight === p) autoLoadInflight = null; });
+  const p = loadPortfolioDataAuto()
+    .then((data) => { if (typeof showDataStatusBanner === "function") showDataStatusBanner(data.metadata); return data; })
+    .finally(() => { if (autoLoadInflight === p) autoLoadInflight = null; });
   autoLoadInflight = p;
   return p;
 }
