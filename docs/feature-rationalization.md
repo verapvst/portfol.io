@@ -133,3 +133,26 @@ deletes** (keeps history; reversible).
 Nothing on this list is implemented. Tell me which D-numbers to proceed with and
 I'll do each as its own commit (so any can be reverted individually). Maps and
 the visual identity are untouched by all of them.
+
+## 5. Implementation status (2026-12-09)
+
+Approved by you and done, one commit each (revert any individually):
+
+| Decision | Commit subject | Notes |
+|---|---|---|
+| D2 | remove the three "soon" nav stubs | Settings stub kept |
+| D8 | remove Broker Comparison | `brokers` table kept (the trade ticket reads fees from it) |
+| D10 | remove Recent activity feed | Activity now loads only valuations (2 fewer queries) |
+| D5 | remove Guided suggestions | |
+| D4 | remove US rates + Robotics outlook cards | yields/CPI still load for the model; `market_projections` table untouched |
+| D11 | Data freshness moved to Data Hub | Simulator keeps a one-line summary + link |
+| D1 | Capital merged into Performance | `capital.html` is now a redirect stub (old bookmarks) |
+| D3a / D3b | Overview: Top Holdings card, then Insights card removed | separate commits; D3b is the judgement call |
+| D6 | "Simulate a trade" kept as is | |
+
+Not done:
+* **D7** (Top-up timing): the card is still there. Removing it before the one-off
+  research has been run would delete the only way to run it. Decision for you: run
+  the research now (I can do it from public price data), or remove the card and
+  skip it.
+* **D9** (robotics/AI + Treasury research universe): waiting for the SQL result in section 3.
