@@ -8,12 +8,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="css/theme.css?v=cb4447a9fc">
-<link rel="stylesheet" href="css/layout.css?v=cb4447a9fc">
-<link rel="stylesheet" href="css/components.css?v=cb4447a9fc">
-<link rel="stylesheet" href="css/freshness.css?v=cb4447a9fc">
-<link rel="stylesheet" href="css/data-hub.css?v=cb4447a9fc">
-<meta name="app-build" content="cb4447a9fc">
+<link rel="stylesheet" href="css/theme.css?v=44de655d70">
+<link rel="stylesheet" href="css/layout.css?v=44de655d70">
+<link rel="stylesheet" href="css/components.css?v=44de655d70">
+<link rel="stylesheet" href="css/freshness.css?v=44de655d70">
+<link rel="stylesheet" href="css/data-hub.css?v=44de655d70">
+<meta name="app-build" content="44de655d70">
 </head>
 <body>
 <div id="app">
@@ -58,6 +58,30 @@
         <div class="dh-status" id="bpi-status"><p class="section-hint">Sign in to see this account's status.</p></div>
         <div id="bpi-documents" hidden></div>
         <div class="update-portfolio-methods" id="bpi-actions"></div>
+        <!-- Manual import of BPI factsheets / detailed portfolios (same drop zone and
+             classify -> parse -> consolidate pipeline as always; current composition only).
+             The "Documents from BPI" block above hands downloaded PDFs to this same pipeline. -->
+        <div id="import-card">
+        <details class="dh-details" id="research-details">
+          <summary><span data-info="data-hub-import">Import documents by hand</span></summary>
+          <p class="section-hint">Fund factsheets and detailed portfolio reports - current composition only, never accumulated history.</p>
+
+        <div class="drop-zone glass-quiet" id="drop-zone" tabindex="0" role="button" aria-label="Upload report files">
+          <span class="drop-zone-icon" id="drop-zone-icon"></span>
+          <p class="drop-zone-title">Drag &amp; drop reports here, or click to choose files</p>
+          <p class="drop-zone-sub">PDF, from any month, any BPI fund</p>
+          <input type="file" id="file-input" accept="application/pdf" multiple hidden>
+        </div>
+
+        <div class="source-chip-list" id="source-chip-list"></div>
+
+          <!-- Per-file processing timelines -->
+          <div id="processing-list" class="processing-list"></div>
+
+          <!-- Per-fund groups: Preview + Import -->
+          <div id="groups-list"></div>
+        </details>
+        </div>
         <details class="dh-details" id="bpi-advanced">
           <summary>Advanced</summary>
           <div class="update-portfolio-methods" id="bpi-advanced-actions"></div>
@@ -113,31 +137,6 @@
           <div id="freshness-body"><p class="section-hint">Loading…</p></div>
           <div class="fresh-actions" id="freshness-actions"></div>
           <p class="fresh-note" id="freshness-msg"></p>
-        </details>
-      </section>
-
-      <!-- Research documents: what a product itself is/contains - real, but
-           not yours until you hold it. Same drop zone and classify -> parse ->
-           consolidate pipeline as before; current composition only. -->
-      <section class="card glass" id="import-card">
-        <details class="dh-details dh-details-card" id="research-details">
-          <summary><span class="section-title" data-info="data-hub-import">Research documents</span></summary>
-          <p class="section-hint">Fund factsheets and detailed portfolio reports - current composition only, never accumulated history.</p>
-
-        <div class="drop-zone glass-quiet" id="drop-zone" tabindex="0" role="button" aria-label="Upload report files">
-          <span class="drop-zone-icon" id="drop-zone-icon"></span>
-          <p class="drop-zone-title">Drag &amp; drop reports here, or click to choose files</p>
-          <p class="drop-zone-sub">PDF, from any month, any BPI fund</p>
-          <input type="file" id="file-input" accept="application/pdf" multiple hidden>
-        </div>
-
-        <div class="source-chip-list" id="source-chip-list"></div>
-
-          <!-- Per-file processing timelines -->
-          <div id="processing-list" class="processing-list"></div>
-
-          <!-- Per-fund groups: Preview + Import -->
-          <div id="groups-list"></div>
         </details>
       </section>
 
@@ -338,31 +337,31 @@
   </div>
 </div>
 
-<script src="js/version.js?v=cb4447a9fc"></script>
-<script src="vendor/supabase-js-2.120.0.umd.js?v=cb4447a9fc"></script>
-<script src="js/supabaseConfig.js?v=cb4447a9fc"></script>
-<script src="js/supabaseClient.js?v=cb4447a9fc"></script>
+<script src="js/version.js?v=44de655d70"></script>
+<script src="vendor/supabase-js-2.120.0.umd.js?v=44de655d70"></script>
+<script src="js/supabaseConfig.js?v=44de655d70"></script>
+<script src="js/supabaseClient.js?v=44de655d70"></script>
 
-<script src="js/utils.js?v=cb4447a9fc"></script>
-<script src="js/calculations.js?v=cb4447a9fc"></script>
-<script src="js/shell.js?v=cb4447a9fc"></script>
-<script src="js/auth.js?v=cb4447a9fc"></script>
-<script src="js/db.js?v=cb4447a9fc"></script>
+<script src="js/utils.js?v=44de655d70"></script>
+<script src="js/calculations.js?v=44de655d70"></script>
+<script src="js/shell.js?v=44de655d70"></script>
+<script src="js/auth.js?v=44de655d70"></script>
+<script src="js/db.js?v=44de655d70"></script>
 <!-- Only for getPortfolioDataAuto() - the ONE canonical "what does the
      user currently hold" definition every other page already uses
      (Overview, Portfolio Detail, Performance). Update Portfolio's own
      held-security check reuses it rather than re-deriving holdings
      from transactions/valuations a second, possibly-diverging way. -->
-<script src="js/analytics.js?v=cb4447a9fc"></script>
+<script src="js/analytics.js?v=44de655d70"></script>
 
-<script src="js/importer/field.js?v=cb4447a9fc"></script>
-<script src="js/importer/numbers.js?v=cb4447a9fc"></script>
-<script src="js/importer/pdfReader.js?v=cb4447a9fc"></script>
-<script src="js/importer/classifier.js?v=cb4447a9fc"></script>
-<script src="js/importer/monthlyFactsheetParser.js?v=cb4447a9fc"></script>
-<script src="js/importer/holdingsReportParser.js?v=cb4447a9fc"></script>
-<script src="js/importer/consolidate.js?v=cb4447a9fc"></script>
-<script src="js/importer/geoClassifier.js?v=cb4447a9fc"></script>
+<script src="js/importer/field.js?v=44de655d70"></script>
+<script src="js/importer/numbers.js?v=44de655d70"></script>
+<script src="js/importer/pdfReader.js?v=44de655d70"></script>
+<script src="js/importer/classifier.js?v=44de655d70"></script>
+<script src="js/importer/monthlyFactsheetParser.js?v=44de655d70"></script>
+<script src="js/importer/holdingsReportParser.js?v=44de655d70"></script>
+<script src="js/importer/consolidate.js?v=44de655d70"></script>
+<script src="js/importer/geoClassifier.js?v=44de655d70"></script>
 
 <!-- Tesseract.js - OCR runs fully client-side (WASM + Web Worker), same
      "loaded from a CDN, but the actual USER DATA never leaves the
@@ -371,10 +370,10 @@
      is never sent anywhere. See js/data-hub.js's runBpiScreenshotOcr()
      for the one place this global is actually called. -->
 
-<script src="js/data-freshness.js?v=cb4447a9fc"></script>
-<script src="js/data-hub-accounts.js?v=cb4447a9fc"></script>
-<script src="js/bpi-documents.js?v=cb4447a9fc"></script>
-<script src="js/broker-sync.js?v=cb4447a9fc"></script>
-<script src="js/data-hub.js?v=cb4447a9fc"></script>
+<script src="js/data-freshness.js?v=44de655d70"></script>
+<script src="js/data-hub-accounts.js?v=44de655d70"></script>
+<script src="js/bpi-documents.js?v=44de655d70"></script>
+<script src="js/broker-sync.js?v=44de655d70"></script>
+<script src="js/data-hub.js?v=44de655d70"></script>
 </body>
 </html>

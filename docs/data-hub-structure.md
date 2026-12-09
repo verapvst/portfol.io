@@ -16,10 +16,14 @@ not a list of manual-entry forms.
    with a dot (green = up to date, red = needs attention, grey = unknown /
    signed out). Clicking a chip jumps to its section. No money amounts.
 2. **Accounts** - one section each, everyday actions visible, "Advanced" collapsed:
-   - **BPI** - *manual, weekly*. Status: last recorded value, how it was entered,
-     data sources. Actions: Weekly Check-in (scoped to BPI, one click to show
-     all accounts), BPI Screenshot. Advanced: Manual Update (BPI holdings),
-     Import fund factsheets (jumps to Research documents).
+   - **BPI** - *manual values, documents downloaded for you*. Top to bottom:
+     status (last recorded value, how it was entered, data sources); **Documents
+     from BPI** (one block per fund: factsheet + detailed portfolio, with its own
+     "Check for new version" - already latest: says so, nothing happens; newer:
+     opens it in the import screen ready to Load to Database); actions: Weekly
+     Check-in (scoped to BPI), BPI Screenshot; **Import documents by hand**
+     (collapsed; the same drop zone and pipeline, moved here from "Shared data"
+     because it only ever handled BPI PDFs); Advanced: Manual Update.
    - **Trading 212** - *read-only API*. Status: last sync, mode (preview /
      writing), per-source last read (positions, orders, dividends, cash
      movements, account summary), "Sync now", items waiting for review and unit

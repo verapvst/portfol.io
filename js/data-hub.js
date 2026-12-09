@@ -874,7 +874,7 @@ function accountFor(key) {
      Manual Update stay as fallbacks, under Advanced. */
 const ACCOUNT_ACTIONS = {
   "bpi-actions": { account: "bpi", keys: ["weekly-checkin", "bpi-screenshot"] },
-  "bpi-advanced-actions": { account: "bpi", keys: ["manual", "research"] },
+  "bpi-advanced-actions": { account: "bpi", keys: ["manual"] },
   "t212-advanced-actions": { account: "t212", keys: ["t212", "manual"] },
 };
 

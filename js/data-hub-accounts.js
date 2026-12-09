@@ -176,9 +176,11 @@ const DataHubAccounts = (() => {
     { name: "US Treasury yields", source: "Alpha Vantage", when: "Weekdays, 23:10 UTC", info: () => freshInfo(["US Treasury yield"]), goto: ["Refresh now", "freshness-card", true] },
     { name: "US inflation (CPI)", source: "Alpha Vantage", when: "Mondays, 23:20 UTC", info: () => freshInfo(["US inflation"]), goto: ["Refresh now", "freshness-card", true] },
   ];
+  const ASSISTED = [
+    { name: "Fund facts, costs and holdings", source: "BPI website (public PDFs), downloaded on request", when: "Monthly - BPI publishes mid-month", info: () => freshInfo(["Fund facts"]), goto: ["Check for new version", "account-bpi", false] },
+  ];
   const MANUAL = [
     { name: "BPI fund values", source: "You: Weekly Check-in or screenshot", when: "Weekly", info: bpiInfo, goto: ["Open BPI", "account-bpi", false] },
-    { name: "Fund facts and costs", source: "You: BPI factsheet PDFs", when: "Monthly", info: () => freshInfo(["Fund facts"]), goto: ["Import documents", "research-details", true] },
   ];
 
   function paintTable() {
@@ -198,6 +200,7 @@ const DataHubAccounts = (() => {
       <thead><tr><th>Data</th><th>When</th><th>Last update</th><th>Status</th><th>By hand</th></tr></thead>
       <tbody>
         <tr class="dh-group"><td colspan="5">Automatic</td></tr>${AUTOMATIC.map(row).join("")}
+        <tr class="dh-group"><td colspan="5">Downloaded for you - you confirm</td></tr>${ASSISTED.map(row).join("")}
         <tr class="dh-group"><td colspan="5">Manual - no data connection yet</td></tr>${MANUAL.map(row).join("")}
       </tbody></table>`;
     box.querySelectorAll("[data-goto]").forEach((a) => a.addEventListener("click", (e) => {
