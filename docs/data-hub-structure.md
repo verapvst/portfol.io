@@ -72,6 +72,24 @@ section; nothing is assumed.
   price. BPI funds have ISINs (PT...) but no price-provider symbol yet; whether
   EODHD (already used) carries them is untested.
 
+### Update: BPI documents are directly downloadable (tested 2026-12-09, BPI Universal)
+- `https://www.bancobpi.pt/contentservice/getContent?documentName=PP_WCS01_UCM...`
+  returns the PDF to a plain GET (HEAD requests and the fund *page* itself are
+  blocked by Cloudflare; the page is not needed). Two documents per fund: the
+  monthly factsheet (`...-FM-<ISIN>-...pdf`, reference 2026-10-31) and the
+  detailed portfolio (`...-Carteira Detalhada-<ISIN>-...pdf`, as of 2026-10-31).
+- The app's existing parsers (js/importer) ran unchanged in Node with pdf.js on
+  both files: fund name, reference date, 17 holdings.
+- The detailed portfolio contains net assets (20,822,760.02) and units in
+  circulation (1,540,181.56) -> unit value 13.5197 at 2026-10-31. So fund value
+  = units held x that, month-end, with no typing.
+- KNOWN BUG (not fixed yet): holdingsReportParser parses `fund_totals` and
+  `units_outstanding` with the US-format parser, but this document prints them in
+  European format, so it reads 20.822 and 1.54. Harmless today (unused), must be
+  fixed (format-aware parse) before relying on it.
+- Unverified: whether the documentName stays the same each month (always the
+  latest) and whether the download works from Supabase's servers (Cloudflare).
+
 ## Not done (needs a decision)
 Reducing BPI's manual work further (e.g. units x fund price instead of typing
 values) - see the open "BPI paste-box" question.
