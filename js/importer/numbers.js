@@ -53,6 +53,30 @@ function parseUsNumber(token) {
   return Number.isNaN(n) ? null : n;
 }
 
+/** Parse a number whose convention is NOT known in advance: '20.822.760,02'
+ * (European) and '20,822,760.02' (US) both -> 20822760.02. The LAST separator
+ * is the decimal one when both appear; with a single separator it is decimal
+ * only if 1-2 digits follow it, otherwise a thousands separator ('1,540' ->
+ * 1540). Used for fields BPI prints in either convention depending on the
+ * report's vintage (totals, units, sub-total weights). */
+function parseFlexNumber(token) {
+  if (token == null) return null;
+  const t = String(token).trim().replace("%", "");
+  if (t === "") return null;
+  const lastComma = t.lastIndexOf(",");
+  const lastDot = t.lastIndexOf(".");
+  let dec = null;
+  if (lastComma > -1 && lastDot > -1) dec = lastComma > lastDot ? "," : ".";
+  else if (lastComma > -1) dec = /,\d{1,2}$/.test(t) && t.split(",").length === 2 ? "," : null;
+  else if (lastDot > -1) dec = /\.\d{1,2}$/.test(t) && t.split(".").length === 2 ? "." : null;
+  let digits = t;
+  if (dec === ",") digits = t.replace(/\./g, "").replace(",", ".");
+  else if (dec === ".") digits = t.replace(/,/g, "");
+  else digits = t.replace(/[.,]/g, "");
+  const n = parseFloat(digits);
+  return Number.isNaN(n) ? null : n;
+}
+
 /** Parse Portuguese long-form dates like '13 de Julho de 2015' or
  * '30 Junho 2026' into ISO 'YYYY-MM-DD'. Returns null if unparseable. */
 function parsePtDate(text) {
@@ -78,6 +102,6 @@ function parseDottedDate(text) {
 // Exposed as a global namespace (classic scripts, no bundler) so the app
 // works by opening index.html directly - no build step, no server.
 window.BPINumbers = {
-  looksLikeEuNumber, looksLikeUsNumber, parseEuNumber, parseUsNumber,
+  looksLikeEuNumber, looksLikeUsNumber, parseEuNumber, parseUsNumber, parseFlexNumber,
   parsePtDate, parseDottedDate,
 };

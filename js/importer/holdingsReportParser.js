@@ -16,7 +16,7 @@
  * nothing it doesn't - no invented "your units" style fields.
  */
 
-const PARSER_VERSION_PF = "1.0.0";
+const PARSER_VERSION_PF = "1.1.0"; // 1.1.0: reads the all-European number format of the 2026-10-31 reports
 
 const KNOWN_CURRENCIES = new Set(["EUR", "USD", "GBP", "JPY", "CHF", "SEK", "NOK", "DKK", "CAD", "AUD"]);
 const TOP_LEVEL_GROUPS = ["Instrumentos financeiros", "Liquidez", "Outros valores a regularizar",
@@ -36,6 +36,48 @@ function isSubtotalRow(text) {
 function isColumnHeaderRow(text) {
   return (text.includes("Designa") && text.includes("Moeda") && text.includes("Quant"))
     || text.trim().startsWith("Quant./") || text.trim() === "Mont. Nom.";
+}
+
+const EU_WEIGHT_RE = /^-?(\d{1,3}(\.\d{3})*|\d+),\d+%$/;
+
+/** Columns after the currency, all European: [Quant.] [Cotação] [Juros] Valor Global %.
+    Quantity x price is checked against Valor Global; a mismatch lowers confidence
+    instead of guessing which column is which. */
+function classifyEuVintageRow(result, trailing) {
+  const { parseEuNumber, looksLikeEuNumber } = BPINumbers;
+  const hasWeight = trailing[trailing.length - 1].endsWith("%");
+  if (hasWeight) result.weight_pct = parseEuNumber(trailing[trailing.length - 1]);
+  const rest = hasWeight ? trailing.slice(0, -1) : trailing;
+  if (!rest.length) { result.confidence = "low"; return result; }
+  const vgTok = rest[rest.length - 1];
+  const middle = rest.slice(0, -1);
+  if (!looksLikeEuNumber(vgTok)) {
+    result.warnings.push(`Valor Global token '${vgTok}' did not match the expected number format`);
+    result.confidence = "medium";
+  }
+  result.market_value = parseEuNumber(vgTok);
+  const nums = middle.filter((t) => looksLikeEuNumber(t));
+  if (nums.length !== middle.length || nums.length > 3) {
+    result.confidence = "medium";
+    result.warnings.push(`unexpected token count/shape in middle columns: [${middle.join(", ")}]`);
+  }
+  if (nums.length >= 1) result.quantity_or_nominal = parseEuNumber(nums[0]);
+  if (nums.length >= 2) {
+    result.price = parseEuNumber(nums[1]);
+    result.price_type = nums[1].endsWith("%") ? "percent_of_par" : "unit_price";
+  }
+  if (nums.length >= 3) result.accrued_interest = parseEuNumber(nums[2]);
+  // Only for plain unit-priced rows: bonds quoted as % of par (inflation-linked,
+  // accrued interest, FX) legitimately differ from quantity x price.
+  if (result.price_type === "unit_price" && result.quantity_or_nominal != null && result.market_value) {
+    const implied = result.quantity_or_nominal * result.price;
+    // Valor Global may include accrued interest and FX; only flag a gross mismatch.
+    if (Math.abs(implied - result.market_value) / Math.abs(result.market_value) > 0.2 && result.currency === "EUR") {
+      result.confidence = "medium";
+      result.warnings.push(`quantity x price (${implied.toFixed(2)}) does not match Valor Global (${result.market_value})`);
+    }
+  }
+  return result;
 }
 
 function classifyDataRow(line) {
@@ -67,6 +109,15 @@ function classifyDataRow(line) {
   result.name_raw = tokens.slice(0, currencyIdx).join(" ").trim();
   result.currency = tokens[currencyIdx];
   let trailing = tokens.slice(currencyIdx + 1);
+
+  // Newer reports (seen from the 2026-10-31 portfolios) print EVERY column in
+  // European format ("2.653.055,62", "12,74%"); older ones mix conventions.
+  // The weight column tells them apart: "12,74%" is European, "12.74%" is US.
+  // (Off-balance rows have no weight column: a European number ending the row counts too.)
+  const lastTok = trailing.length ? trailing[trailing.length - 1] : "";
+  if (EU_WEIGHT_RE.test(lastTok) || (/^-?(\d{1,3}(\.\d{3})+|\d+),\d+$/.test(lastTok) && !BPINumbers.looksLikeUsNumber(lastTok))) {
+    return classifyEuVintageRow(result, trailing);
+  }
 
   let weightPct = null;
   if (trailing.length && /^-?[\d,]+\.\d+%$/.test(trailing[trailing.length - 1])) {
@@ -134,7 +185,7 @@ function mostCommon(arr) {
 
 async function parseHoldingsReport(file, preloadedPdfDoc) {
   const { field } = BPIField;
-  const { parseUsNumber, parseDottedDate } = BPINumbers;
+  const { parseUsNumber, parseFlexNumber, parseDottedDate } = BPINumbers;
 
   const pdfDoc = preloadedPdfDoc || (await BPIPdfReader.loadPdf(await file.arrayBuffer()));
   // No column-gap splitting for this document: every row is one logical
@@ -195,21 +246,21 @@ async function parseHoldingsReport(file, preloadedPdfDoc) {
     if (text.includes("Valor líquido global")) {
       const m = RE_FUND_TOTAL.exec(text);
       if (m) {
-        fundTotalRows.push([m[1].trim().replace(/[\s:]+$/, "") || null, parseUsNumber(m[2])]);
+        fundTotalRows.push([m[1].trim().replace(/[\s:]+$/, "") || null, parseFlexNumber(m[2])]);
         continue;
       }
     }
     {
       const m = RE_UNITS_TOTAL.exec(text);
       if (m) {
-        unitsTotalRows.push([m[1].trim().replace(/[\s:]+$/, "") || null, parseUsNumber(m[2])]);
+        unitsTotalRows.push([m[1].trim().replace(/[\s:]+$/, "") || null, parseFlexNumber(m[2])]);
         continue;
       }
     }
 
     if (isSubtotalRow(text)) {
       const m2 = text.match(/Sub-Total:\s*(-?[\d.,]+)%/);
-      const pct = m2 ? parseUsNumber(`${m2[1]}%`) : null;
+      const pct = m2 ? parseFlexNumber(`${m2[1]}%`) : null;
       subtotals.push({
         classification: stack.map((s) => s.label),
         category_path: stack.map((s) => s.label).join(" > "),
@@ -277,4 +328,4 @@ async function parseHoldingsReport(file, preloadedPdfDoc) {
   return result;
 }
 
-window.BPIHoldingsReportParser = { parseHoldingsReport, PARSER_VERSION: PARSER_VERSION_PF };
+window.BPIHoldingsReportParser = { parseHoldingsReport, classifyDataRow, PARSER_VERSION: PARSER_VERSION_PF };
