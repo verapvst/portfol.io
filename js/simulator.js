@@ -666,87 +666,6 @@ function renderResult(r) {
   card.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-/* ---------- Guided suggestions ---------- */
-
-function renderReco() {
-  const body = $("sim-reco-body");
-  if (!state.signedIn) { body.innerHTML = lockedHTML({ hint: "Suggestions are ranked against your own portfolio, so they're private." }); return; }
-  const themes = [...new Set(state.universe.map((s) => s.theme).filter(Boolean))].sort();
-  body.innerHTML = `
-    <div class="sim-form">
-      <div class="sim-field"><label for="reco-objective">What matters most?</label>
-        <select id="reco-objective">
-          <option value="sharpe">Best risk-adjusted return (Sharpe)</option>
-          <option value="growth">Highest expected growth</option>
-          <option value="risk">Lowest portfolio risk</option>
-        </select></div>
-      <div class="sim-field"><label for="reco-amount">Amount to invest (EUR)</label><input id="reco-amount" type="number" min="0" step="any" value="100"></div>
-      <div class="sim-field"><label for="reco-years">Horizon (years)</label><input id="reco-years" type="number" min="1" max="40" value="5"></div>
-      <div class="sim-field"><label for="reco-cap">Max share of portfolio in one security (%)</label><input id="reco-cap" type="number" min="1" max="100" value="25"></div>
-      <div class="sim-field sim-wide"><label>Which groups to consider?</label>
-        <div class="sim-checks">${themes.map((t) => `<label><input type="checkbox" class="reco-theme" value="${esc(t)}" checked> ${esc(t)}</label>`).join("")}
-          <label><input type="checkbox" class="reco-theme" value="__other__" checked> Everything else</label></div></div>
-    </div>
-    <div class="sim-actions"><button type="button" class="sim-btn sim-primary" id="reco-run">Rank securities</button></div>
-    <p class="sim-note" id="reco-msg"></p>
-    <div id="reco-results"></div>`;
-  $("reco-run").addEventListener("click", runReco);
-}
-
-async function runReco() {
-  const msg = $("reco-msg"), out = $("reco-results");
-  const objective = $("reco-objective").value;
-  const amount = Number($("reco-amount").value), years = Number($("reco-years").value) || 5;
-  const cap = (Number($("reco-cap").value) || 25) / 100;
-  const themes = new Set([...document.querySelectorAll(".reco-theme:checked")].map((c) => c.value));
-  if (!(amount > 0)) { msg.className = "sim-note is-error"; msg.textContent = "Enter an amount above zero."; return; }
-  const erp = Number($("sim-erp")?.value) || DEFAULT_ERP_PCT;
-  const broker = $("sim-broker")?.value || state.brokers[0]?.id;
-
-  const candidates = state.universe.filter((s) => s.data_provider_symbol && (themes.has(s.theme || "__other__") || (!s.theme && themes.has("__other__"))));
-  if (!candidates.length) { msg.className = "sim-note is-error"; msg.textContent = "No securities with price data match - resolve their price symbols and backfill prices first."; out.innerHTML = ""; return; }
-
-  msg.className = "sim-note"; out.innerHTML = "";
-  const rows = [], skipped = [];
-  for (let i = 0; i < candidates.length; i++) {
-    msg.textContent = `Scoring ${i + 1} of ${candidates.length}: ${candidates[i].name}…`;
-    try {
-      const r = await simulate({ side: "buy", securityId: candidates[i].id, amount, years, funding: "new", brokerId: broker, erpPct: erp, muOverridePct: null });
-      const weightAfter = r.applied / (r.V + r.applied);
-      if (weightAfter > cap + 1e-9) { skipped.push({ name: candidates[i].name, why: `would be ${pct(weightAfter * 100, 1)} of the portfolio (cap ${pct(cap * 100, 0)})` }); continue; }
-      rows.push(r);
-    } catch (err) {
-      skipped.push({ name: candidates[i].name, why: err.message });
-    }
-  }
-  msg.textContent = "";
-  const key = { sharpe: (r) => r.after.sharpe ?? -Infinity, growth: (r) => r.after.mu, risk: (r) => -r.after.sigma }[objective];
-  rows.sort((a, b) => key(b) - key(a));
-  const top = rows.slice(0, 5);
-
-  out.innerHTML = `
-    ${top.length ? `<div class="sim-table-wrap"><table class="sim-table sim-reco">
-      <thead><tr><th>#</th><th>Security</th><th>Sharpe after</th><th>Δ Sharpe</th><th>Exp. return after</th><th>Volatility after</th><th>Correlation</th><th></th></tr></thead>
-      <tbody>${top.map((r, i) => `
-        <tr><td>${i + 1}</td>
-          <td>${esc(r.sec.name)}<small class="sim-sub">${esc(r.sec.sub_theme || r.sec.theme || r.sec.type)} · data to ${fmtDay(r.last?.date)}${r.warnings.some((w) => w.level === "high" || w.level === "medium") ? " · <span class=\"sim-flag\">check warnings</span>" : ""}</small></td>
-          <td>${r.after.sharpe != null ? r.after.sharpe.toFixed(2) : "—"}</td>
-          <td>${r.after.sharpe != null && r.before.sharpe != null ? ((r.after.sharpe - r.before.sharpe) >= 0 ? "+" : "") + (r.after.sharpe - r.before.sharpe).toFixed(2) : "—"}</td>
-          <td>${pct(r.after.mu * 100)}</td><td>${pct(r.after.sigma * 100)}</td><td>${r.rho != null ? r.rho.toFixed(2) : "—"}</td>
-          <td><button type="button" class="sim-btn" data-open="${esc(r.sec.id)}">Open</button></td></tr>`).join("")}</tbody>
-    </table></div>
-    <p class="sim-note">Ranked by ${{ sharpe: "portfolio Sharpe after the trade", growth: "portfolio expected return after the trade", risk: "lowest portfolio volatility after the trade" }[objective]} for ${eur(amount)} of new money, ${years} years, max ${pct(cap * 100, 0)} per security. Same model and assumptions as the simulator above; expected returns are assumptions, so a high rank means "fits your portfolio under these assumptions", not "will go up". Model output for research, not personal advice.</p>` : `<p class="sim-empty">No candidate could be scored.</p>`}
-    ${skipped.length ? `<details class="sim-skipped"><summary>${skipped.length} not scored</summary><ul>${skipped.map((s) => `<li><b>${esc(s.name)}</b>: ${esc(s.why)}</li>`).join("")}</ul></details>` : ""}`;
-
-  out.querySelectorAll("[data-open]").forEach((btn) => btn.addEventListener("click", () => {
-    document.querySelector('#sim-side [data-side="buy"]').click();
-    $("sim-security").value = btn.dataset.open;
-    $("sim-amount").value = amount; $("sim-years").value = years;
-    $("sim-ticket-card").scrollIntoView({ behavior: "smooth", block: "start" });
-    runFromTicket();
-  }));
-}
-
 /* ---------- Init ---------- */
 
 async function loadPage() {
@@ -768,7 +687,6 @@ async function loadPage() {
   renderRates();
   renderOutlook();
   renderTicket();
-  renderReco();
   if (window.TopUpTools) window.TopUpTools.init({ signedIn: state.signedIn });
 }
 
