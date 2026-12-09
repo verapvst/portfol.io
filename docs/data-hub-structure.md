@@ -4,6 +4,14 @@ Goal: the Data Hub is a place to see and manage how data gets in, per account,
 not a list of manual-entry forms.
 
 ## Layout
+0. **What updates itself** (below the strip): one table - Automatic (Trading 212,
+   ETF prices, ETF holding values, S&P 500 / Nasdaq-100, Treasury yields, CPI)
+   and Manual (BPI fund values, fund facts/costs), each with when it runs, last
+   update, status and a link to the manual option. Rows are fixed in
+   `js/data-hub-accounts.js` (AUTOMATIC / MANUAL); dates and status are live.
+   The schedules shown are the cron times in the migrations; "ETF holding
+   values" shows "not scheduled yet" until `derive-etf-valuations-weekly` has
+   written a value.
 1. **Data status** (top): one chip per source - BPI, Trading 212, Market data -
    with a dot (green = up to date, red = needs attention, grey = unknown /
    signed out). Clicking a chip jumps to its section. No money amounts.
@@ -52,6 +60,17 @@ emits `dh:broker-state`), `js/data-freshness.js` (emits `dh:freshness-state`),
 Sections are matched to accounts by name ("BPI", "212" - the same rule as
 `_enable_trading212_sync.sql`). If a third account is added it needs its own
 section; nothing is assumed.
+
+## BPI automation - what was found (2026-12-09, web search, not tested)
+- No official public BPI developer API for individuals was found.
+- PSD2 aggregators (GoCardless Bank Account Data, Tink, ...) list BPI, but PSD2
+  covers payment accounts (cash, card transactions), not investment-fund
+  positions; a third-party connector page says investment coverage for BPI is
+  not established. So cash could be automated, the fund values probably not.
+- Aggregator consent must be renewed periodically (PSD2), and it adds a vendor.
+- Better lead: fund value = units (from your recorded buys) x the fund's unit
+  price. BPI funds have ISINs (PT...) but no price-provider symbol yet; whether
+  EODHD (already used) carries them is untested.
 
 ## Not done (needs a decision)
 Reducing BPI's manual work further (e.g. units x fund price instead of typing
