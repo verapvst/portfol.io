@@ -83,3 +83,16 @@ from your own records).
 Sign convention of `netValue`, unit of fee/tax quantities, whether history pages
 are newest-first, how far back history goes, and the exact permission names. The
 mapping is defensive and the preview run exists to expose any of these safely.
+
+## Verified on 2026-12-09 (first preview run)
+* The key's permission screen lists: Account data, History, History - Dividends,
+  History - Orders, History - Transactions, Metadata, Orders - Execute, Orders - Read,
+  Pies - Read, Pies - Write, Portfolio. **Turn on every read-only one; keep
+  "Orders - Execute" and "Pies - Write" OFF.** (A first key with only "Account data"
+  + the generic "History" returned HTTP 403 for positions and all three history
+  endpoints: the three "History - ..." items and "Portfolio" are separate.)
+* With the right permissions the run was **ok**: all five reads succeeded, 5 events
+  **matched** the existing records, 0 pending, 0 unmapped, and units at Trading 212
+  matched the recorded units. Nothing was written (preview mode).
+* Still unobserved: how a genuinely NEW event (e.g. the next monthly buy) maps.
+  Check the first one in preview before enabling writes.
