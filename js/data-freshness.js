@@ -49,6 +49,7 @@ const DataFreshness = (() => {
     const badge = el("freshness-badge");
     badge.textContent = stale ? `${stale} out of date` : "All fresh";
     badge.className = `fresh-badge ${stale ? "is-warn" : "is-ok"}`;
+    document.dispatchEvent(new CustomEvent("dh:freshness-state", { detail: { stale, total: rows.length, rows } }));
     body.innerHTML = rows.map((f) => `
       <div class="fresh-row is-${f.status}">
         <span class="fresh-name">${esc(f.dataset)}</span>

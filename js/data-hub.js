@@ -120,6 +120,7 @@ function setMeta(fileId, text) {
 let fileCounter = 0;
 
 async function handleFiles(fileList) {
+  const rd = $("research-details"); if (rd) rd.open = true; // results appear inside it
   const files = [...fileList].filter((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
   if (!files.length) return;
 
@@ -313,7 +314,7 @@ async function loadDbContext() {
   const portfolioData = await getPortfolioDataAuto();
   state.heldSecurities = portfolioData.portfolio.holdings
     .filter((h) => h.type !== "Cash")
-    .map((h) => ({ id: h.id, name: h.name }))
+    .map((h) => ({ id: h.id, name: h.name, accountId: h.accountId }))
     .sort((a, b) => a.name.localeCompare(b.name));
   state.heldSecurityIds = new Set(state.heldSecurities.map((h) => h.id));
 }
@@ -812,7 +813,9 @@ function renderSourceChips() {
 }
 
 /* ============================================================
-   Update Portfolio - Portfolio Data, not Research Data (see this
+   Update methods (formerly the single "Update Portfolio" card - now placed
+   under the account each belongs to, see ACCOUNT_ACTIONS below).
+   Portfolio Data, not Research Data (see this
    file's own header + data-hub.html's section comments for the
    distinction). Every method below ends by calling recordValuations()
    (db.js) - the exact same insert-only write path Portfolio Detail's
@@ -837,10 +840,12 @@ const UPDATE_METHODS = [
   // through the same recordValuations() path as every other method
   // here. Was sitting behind this flag, not behind a real gap.
   { key: "bpi-screenshot", icon: "fileText", title: "BPI Screenshot", sub: "Update from a screenshot of the BPI app or BPINet", enabled: true },
+  // Not an update method: a shortcut to the factsheet import under Shared data.
+  { key: "research", icon: "upload", title: "Import fund factsheets", sub: "BPI monthly factsheets and portfolio reports (PDF)", enabled: true },
 ];
 
-function updateMethodsHTML() {
-  return UPDATE_METHODS.map((m) => `
+function methodButtonsHTML(keys) {
+  return keys.map((k) => UPDATE_METHODS.find((m) => m.key === k)).filter(Boolean).map((m) => `
     <button type="button" class="update-method-btn" data-update-method="${m.key}"${m.enabled ? "" : " disabled"}>
       <span class="update-method-icon">${icon(m.icon)}</span>
       <span class="update-method-body">
@@ -850,17 +855,50 @@ function updateMethodsHTML() {
     </button>`).join("");
 }
 
-function initUpdatePortfolioMethods() {
-  $("update-portfolio-methods").innerHTML = updateMethodsHTML();
-  $("update-portfolio-methods").querySelectorAll("[data-update-method]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const key = btn.dataset.updateMethod;
-      if (key === "weekly-checkin") openWeeklyCheckinModal();
-      if (key === "manual") openManualUpdateModal();
-      if (key === "t212") openT212Modal();
-      if (key === "bpi-screenshot") openBpiScreenshotModal();
+/** The id of the account a Data Hub section stands for, matched by name
+    (the same rule the Trading 212 enable script uses: "212" in the name).
+    null while signed out or if no account matches - the modals then show
+    every account, exactly as before the Data Hub was organised by account. */
+const ACCOUNT_MATCHERS = { bpi: /bpi/i, t212: /212/ };
+function accountFor(key) {
+  const a = (state.accounts || []).find((x) => ACCOUNT_MATCHERS[key].test(x.name || ""));
+  return a ? { id: a.id, name: a.name } : null;
+}
+
+/* Which existing workflow sits under which account. Nothing is new here: these
+   are the former "Update Portfolio" methods, placed where they belong.
+   - BPI is entered by hand: Weekly Check-in and the screenshot are its
+     everyday actions; one-holding Manual Update and the factsheet import are
+     advanced.
+   - Trading 212 is read through the API (broker-sync.js); the CSV import and
+     Manual Update stay as fallbacks, under Advanced. */
+const ACCOUNT_ACTIONS = {
+  "bpi-actions": { account: "bpi", keys: ["weekly-checkin", "bpi-screenshot"] },
+  "bpi-advanced-actions": { account: "bpi", keys: ["manual", "research"] },
+  "t212-advanced-actions": { account: "t212", keys: ["t212", "manual"] },
+};
+
+function initAccountActions() {
+  for (const [containerId, cfg] of Object.entries(ACCOUNT_ACTIONS)) {
+    const box = $(containerId);
+    if (!box) continue;
+    box.innerHTML = methodButtonsHTML(cfg.keys);
+    box.querySelectorAll("[data-update-method]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.updateMethod;
+        const acc = accountFor(cfg.account);
+        if (key === "weekly-checkin") openWeeklyCheckinModal({ accountId: acc && acc.id, accountName: acc && acc.name });
+        if (key === "manual") openManualUpdateModal({ accountId: acc && acc.id });
+        if (key === "t212") openT212Modal();
+        if (key === "bpi-screenshot") openBpiScreenshotModal();
+        if (key === "research") {
+          const d = $("research-details");
+          d.open = true;
+          d.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
     });
-  });
+  }
 }
 
 /* ---------- Weekly Check-in modal ----------
@@ -963,13 +1001,46 @@ function initWeeklyCheckinModal() {
   });
 }
 
-async function openWeeklyCheckinModal() {
+let wcScope = { accountId: null, accountName: "", all: true };
+
+function wcRenderTable() {
+  const rows = wcScope.all || !wcScope.accountId ? wcHoldings : wcHoldings.filter((h) => h.accountId === wcScope.accountId);
+  $("wc-table").innerHTML = `
+    <thead><tr><th>Account</th><th>Security</th><th>Value (EUR)</th></tr></thead>
+    <tbody>
+      ${rows.length ? rows.map((h) => `
+        <tr>
+          <td>${h.accountName}</td>
+          <td>${h.name}</td>
+          <td class="amount-cell">
+            <input type="number" step="any" class="wc-value-input" value="${h.value}"
+              data-wc-security="${h.id}" data-wc-account="${h.accountName}" data-wc-original="${h.value}">
+          </td>
+        </tr>`).join("") : `<tr><td colspan="3">No holdings on record for this account.</td></tr>`}
+    </tbody>`;
+  $("wc-table").querySelectorAll("input").forEach((input) => input.addEventListener("input", wcRecomputeSummary));
+  wcRecomputeSummary();
+
+  // Opened from an account section it shows that account; one click widens it.
+  const scope = $("wc-scope");
+  if (wcScope.accountId) {
+    scope.innerHTML = wcScope.all
+      ? `Showing all accounts. <button type="button" class="link-more" id="wc-scope-toggle">Show ${wcScope.accountName} only</button>`
+      : `Showing ${wcScope.accountName} only. <button type="button" class="link-more" id="wc-scope-toggle">Show all accounts</button>`;
+    $("wc-scope-toggle").addEventListener("click", () => { wcScope.all = !wcScope.all; wcRenderTable(); });
+  } else {
+    scope.textContent = "";
+  }
+}
+
+async function openWeeklyCheckinModal(opts = {}) {
   const errorEl = $("wc-form-error");
   errorEl.textContent = "";
   if (!currentUser()) { errorEl.textContent = "Log in to use Weekly Check-in."; window.openAuthModal(); return; }
 
   $("wc-date").value = mostRecentSunday();
   $("wc-table").innerHTML = `<tr><td>Loading…</td></tr>`;
+  $("wc-scope").textContent = "";
   $("weekly-checkin-modal-root").classList.add("open");
   document.addEventListener("keydown", wcKeyHandler);
 
@@ -978,23 +1049,8 @@ async function openWeeklyCheckinModal() {
   wcHoldings = data.portfolio.holdings
     .map((h) => ({ id: h.id, name: h.name, accountId: h.accountId, accountName: accountName[h.accountId] || "—", value: h.value }))
     .sort((a, b) => a.accountName.localeCompare(b.accountName) || a.name.localeCompare(b.name));
-
-  $("wc-table").innerHTML = `
-    <thead><tr><th>Account</th><th>Security</th><th>Value (EUR)</th></tr></thead>
-    <tbody>
-      ${wcHoldings.map((h) => `
-        <tr>
-          <td>${h.accountName}</td>
-          <td>${h.name}</td>
-          <td class="amount-cell">
-            <input type="number" step="any" class="wc-value-input" value="${h.value}"
-              data-wc-security="${h.id}" data-wc-account="${h.accountName}" data-wc-original="${h.value}">
-          </td>
-        </tr>`).join("")}
-    </tbody>`;
-
-  $("wc-table").querySelectorAll("input").forEach((input) => input.addEventListener("input", wcRecomputeSummary));
-  wcRecomputeSummary();
+  wcScope = { accountId: opts.accountId || null, accountName: opts.accountName || "", all: !opts.accountId };
+  wcRenderTable();
 }
 
 /* ---------- Update Benchmarks methods ----------
@@ -1255,11 +1311,13 @@ async function renderBenchmarkTrackingCard() {
    - same function name in the same scope would have silently shadowed
    one of them; they answer genuinely different questions and must stay
    two separate functions. */
-function heldSecurityOptionsHTML() {
-  if (!state.heldSecurities.length) return `<option value="">No holdings on record</option>`;
-  return state.heldSecurities
-    .map((s) => `<option value="${s.id}">${s.name}</option>`)
-    .join("");
+function heldSecurityOptionsHTML(accountId) {
+  // Scoped to the account the button belongs to; falls back to every held
+  // security when that account has none (or is unknown), never an empty list.
+  const scoped = accountId ? state.heldSecurities.filter((s) => s.accountId === accountId) : [];
+  const list = scoped.length ? scoped : state.heldSecurities;
+  if (!list.length) return `<option value="">No holdings on record</option>`;
+  return list.map((s) => `<option value="${s.id}">${s.name}</option>`).join("");
 }
 
 function muKeyHandler(e) { if (e.key === "Escape") window.closeManualUpdateModal(); }
@@ -1310,8 +1368,8 @@ function initManualUpdateModal() {
   });
 }
 
-function openManualUpdateModal() {
-  $("mu-security").innerHTML = heldSecurityOptionsHTML();
+function openManualUpdateModal(opts = {}) {
+  $("mu-security").innerHTML = heldSecurityOptionsHTML(opts.accountId);
   $("mu-date").value = new Date().toISOString().slice(0, 10);
   $("mu-value").value = "";
   $("mu-units").value = "";
@@ -1948,7 +2006,7 @@ function init() {
   renderSourceChips();
   initDropZone();
 
-  initUpdatePortfolioMethods();
+  initAccountActions();
   initWeeklyCheckinModal();
   initManualUpdateModal();
   initT212Modal();
@@ -1959,10 +2017,11 @@ function init() {
 
   if (window.BrokerSync) window.BrokerSync.refresh();
   if (window.DataFreshness) window.DataFreshness.render();
+  if (window.DataHubAccounts) window.DataHubAccounts.refresh();
   onAuthChange(() => {
     if (window.BrokerSync) window.BrokerSync.refresh();
     if (window.DataFreshness) window.DataFreshness.render();
-    loadDbContext().then(renderGroups);
+    loadDbContext().then(renderGroups).then(() => window.DataHubAccounts && window.DataHubAccounts.refresh());
     renderBenchmarkTrackingCard().catch((err) => console.warn("Benchmark tracking card unavailable:", err));
   }, { initial: true });
   initAuth().then(loadDbContext);

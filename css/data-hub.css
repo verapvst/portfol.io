@@ -676,3 +676,72 @@
 @media (max-width: 480px) {
   #manual-update-modal, #t212-modal, #bpi-modal { padding: var(--sp-6); }
 }
+
+/* ============================================================
+   Data Hub by account (docs/data-hub-structure.md)
+   Quiet and compact: same glass cards, same type scale; status is a dot, not
+   a banner. Collapsed <details> hold everything secondary.
+   ============================================================ */
+.dh-summary { padding: var(--sp-4) var(--sp-5); }
+.dh-summary-row { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.dh-chip {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  padding: 8px 14px; border-radius: var(--r-pill);
+  background: var(--glass-quiet-bg); border: 1px solid var(--glass-quiet-border);
+  font-size: 13px; color: var(--ink); text-decoration: none;
+  transition: border-color 0.2s ease;
+}
+.dh-chip:hover { border-color: var(--coral-2); }
+.dh-chip small { color: var(--muted); font-size: 12px; }
+.dh-chip-name { font-weight: 500; }
+.dh-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.5; flex-shrink: 0; }
+.dh-chip.is-ok .dh-dot { background: var(--positive); opacity: 1; }
+.dh-chip.is-warn .dh-dot { background: var(--negative); opacity: 1; }
+
+.dh-account { display: flex; flex-direction: column; gap: var(--sp-4); }
+.dh-account-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-3); }
+.dh-mode {
+  font-size: 12px; font-weight: 500; padding: 4px 12px; border-radius: var(--r-pill);
+  color: var(--muted); background: var(--glass-quiet-bg); border: 1px solid var(--glass-quiet-border);
+}
+.dh-mode.is-auto { color: var(--positive); background: color-mix(in oklab, var(--positive) 12%, transparent); border-color: transparent; }
+.dh-account .update-portfolio-methods { margin-top: 0; }
+
+.dh-status { display: flex; flex-direction: column; }
+.dh-kv {
+  display: grid; grid-template-columns: 130px 1fr; gap: var(--sp-3); align-items: baseline;
+  padding: 9px 0; border-top: 1px solid var(--card-border); font-size: 13.5px;
+}
+.dh-kv:first-child { border-top: none; }
+.dh-kv > span { color: var(--muted); }
+.dh-kv > b { font-weight: 500; color: var(--ink); }
+.dh-kv small { color: var(--muted); font-weight: 400; }
+.dh-kv .is-warn { color: var(--negative); }
+.dh-actions { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+
+.dh-details > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-2) 0; font-size: 13px; font-weight: 500; color: var(--muted);
+}
+.dh-details > summary::-webkit-details-marker { display: none; }
+.dh-details > summary::before {
+  content: ""; width: 6px; height: 6px; flex-shrink: 0;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg); transition: transform 0.2s ease;
+}
+.dh-details[open] > summary::before { transform: rotate(45deg); }
+.dh-details > summary:hover { color: var(--ink); }
+.dh-details[open] > summary { margin-bottom: var(--sp-2); }
+.dh-details-card > summary { font-size: inherit; }
+.dh-details-card > summary .section-title { color: var(--ink); }
+.dh-details-card > summary .fresh-badge { margin-left: auto; }
+#freshness-card { margin-bottom: 0; }
+
+@media (max-width: 560px) { .dh-kv { grid-template-columns: 1fr; gap: 2px; } }
+
+.sync-chip {
+  display: inline-block; margin: 2px 4px 2px 0; padding: 3px 10px; border-radius: var(--r-pill);
+  font-size: 12px; font-weight: 400; color: var(--muted);
+  background: var(--glass-quiet-bg); border: 1px solid var(--glass-quiet-border);
+}
+.dh-actions .val-form-submit { flex: 0 0 auto; width: auto; padding-left: var(--sp-6); padding-right: var(--sp-6); }

@@ -8,12 +8,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="css/theme.css?v=01a7b345cc">
-<link rel="stylesheet" href="css/layout.css?v=01a7b345cc">
-<link rel="stylesheet" href="css/components.css?v=01a7b345cc">
-<link rel="stylesheet" href="css/freshness.css?v=01a7b345cc">
-<link rel="stylesheet" href="css/data-hub.css?v=01a7b345cc">
-<meta name="app-build" content="01a7b345cc">
+<link rel="stylesheet" href="css/theme.css?v=444a089055">
+<link rel="stylesheet" href="css/layout.css?v=444a089055">
+<link rel="stylesheet" href="css/components.css?v=444a089055">
+<link rel="stylesheet" href="css/freshness.css?v=444a089055">
+<link rel="stylesheet" href="css/data-hub.css?v=444a089055">
+<meta name="app-build" content="444a089055">
 </head>
 <body>
 <div id="app">
@@ -23,100 +23,95 @@
 
     <div class="datahub-grid">
 
-      <!-- ============ Portfolio Data ============
-           What YOUR holdings are currently worth - never research data
-           about a product. Every method here ends the same way: a
-           reviewed list of {security, value, date} handed to
-           recordValuations() (db.js) - the same insert-only write path
-           Portfolio Detail's own per-holding Update already uses. -->
-      <p class="datahub-section-label">Portfolio Data</p>
-      <section class="card glass" id="update-portfolio-card">
-        <div class="card-header">
-          <div class="card-header-title" data-info="data-hub-update-portfolio" tabindex="0" role="button" aria-label="About this section">
-            <h2 class="section-title">Update Portfolio</h2>
-          </div>
-        </div>
-        <p class="section-hint">Update what your holdings are worth right now.</p>
-        <div class="update-portfolio-methods" id="update-portfolio-methods"></div>
+      <!-- ============ Data status ============
+           One compact line per source: is it up to date? Filled by
+           js/data-hub-accounts.js from the same data the sections below show. -->
+      <section class="card glass dh-summary" id="dh-summary" aria-label="Data status">
+        <div class="dh-summary-row" id="dh-summary-chips"><span class="section-hint">Checking data status…</span></div>
       </section>
 
-      <!-- ============ Benchmark Data ============
-           External market reference data (S&P 500 / Nasdaq-100 index
-           levels) to compare portfolio performance against - never your
-           own holdings. Separate write path from Update Portfolio's
-           recordValuations(): see js/data-hub.js's own comment on
-           openWeeklyBenchmarkModal() and db.js's recordBenchmarkObservations(). -->
-      <p class="datahub-section-label">Benchmark Data</p>
+      <!-- ============ Accounts ============
+           One section per investment account: how its data gets in, when it
+           last updated, and the actions for it. Everyday actions are visible;
+           fallbacks and rarely-used tools sit under "Advanced" (collapsed).
+           Every action is the SAME existing workflow as before (Update
+           Portfolio's methods, now placed under the account they belong to);
+           each still ends in recordValuations() (db.js) or the Trading 212
+           sync. See docs/data-hub-structure.md. -->
+      <p class="datahub-section-label">Accounts</p>
+
+      <section class="card glass dh-account" id="account-bpi">
+        <div class="dh-account-head">
+          <h2 class="section-title">BPI</h2>
+          <span class="dh-mode" id="bpi-mode">Manual</span>
+        </div>
+        <div class="dh-status" id="bpi-status"><p class="section-hint">Sign in to see this account's status.</p></div>
+        <div class="update-portfolio-methods" id="bpi-actions"></div>
+        <details class="dh-details" id="bpi-advanced">
+          <summary>Advanced</summary>
+          <div class="update-portfolio-methods" id="bpi-advanced-actions"></div>
+        </details>
+      </section>
+
+      <section class="card glass dh-account" id="account-t212">
+        <div class="dh-account-head">
+          <h2 class="section-title">Trading 212</h2>
+          <span class="dh-mode" id="t212-mode">Read-only API</span>
+        </div>
+        <!-- Read-only sync: positions, orders, dividends and cash movements via
+             the Trading 212 API (server-side credentials), daily + "Sync now".
+             See js/broker-sync.js and supabase/functions/sync-trading212. -->
+        <div id="broker-sync-body"><p class="section-hint">Loading…</p></div>
+        <details class="dh-details" id="t212-advanced">
+          <summary>Advanced</summary>
+          <p class="section-hint">Fallbacks for when the API is not enough.</p>
+          <div class="update-portfolio-methods" id="t212-advanced-actions"></div>
+        </details>
+      </section>
+
+      <!-- ============ Shared data ============
+           Not tied to one account: market reference data and product research. -->
+      <p class="datahub-section-label">Shared data</p>
+
+      <!-- Benchmarks: external index levels to compare against - never your
+           own holdings. Own write path (recordBenchmarkObservations(), db.js),
+           separate from recordValuations(); see openWeeklyBenchmarkModal(). -->
       <section class="card glass" id="update-benchmarks-card">
         <div class="card-header">
           <div class="card-header-title" data-info="data-hub-update-benchmarks" tabindex="0" role="button" aria-label="About this section">
-            <h2 class="section-title">Update Benchmarks</h2>
+            <h2 class="section-title">Benchmarks</h2>
           </div>
         </div>
-        <p class="section-hint">Log this week's S&P 500 / Nasdaq-100 levels, so the comparison chart stays on the same weekly cadence as your portfolio check-in.</p>
+        <p class="section-hint">S&P 500 / Nasdaq-100 levels for the comparison chart, on the same weekly cadence as your portfolio check-in.</p>
         <div class="update-portfolio-methods" id="update-benchmarks-methods"></div>
-      </section>
-
-      <!-- ============ Benchmark Tracking ============
-           Read-only transparency, not an entry method - where each
-           recent weekly checkpoint's data actually came from (Manual
-           Weekly Check-in for the portfolio side, automated Alpha
-           Vantage pull or manual fallback for each benchmark). See
-           js/data-hub.js:renderBenchmarkTrackingCard(). -->
-      <section class="card glass" id="benchmark-tracking-card">
-        <div class="card-header">
-          <div class="card-header-title" data-info="data-hub-benchmark-tracking" tabindex="0" role="button" aria-label="About this section">
-            <h2 class="section-title">Benchmark Tracking</h2>
+        <details class="dh-details" id="benchmark-tracking-card">
+          <summary>Where each weekly value came from</summary>
+          <p class="section-hint" id="benchmark-tracking-methodology">Loading…</p>
+          <div class="t212-review-table-scroll">
+            <table class="t212-review-table" id="benchmark-tracking-table"></table>
           </div>
-        </div>
-        <p class="section-hint" id="benchmark-tracking-methodology">Loading…</p>
-        <div class="t212-review-table-scroll">
-          <table class="t212-review-table" id="benchmark-tracking-table"></table>
-        </div>
+        </details>
       </section>
 
-      <!-- ============ Data freshness ============
-           Moved here from the Simulator (D11): how fresh each automated
-           market-data input is, with manual refresh when signed in.
-           See js/data-freshness.js. -->
+      <!-- Market prices & rates: how fresh each automated input is, with
+           manual refresh when signed in (js/data-freshness.js). -->
       <section class="card glass" id="freshness-card">
-        <div class="card-header fresh-header">
-          <div class="card-header-title"><h2 class="section-title">Data freshness</h2></div>
-          <span class="fresh-badge" id="freshness-badge"></span>
-        </div>
-        <p class="section-hint">Every automated input with the date it was last updated.</p>
-        <div id="freshness-body"><p class="section-hint">Loading…</p></div>
-        <div class="fresh-actions" id="freshness-actions"></div>
-        <p class="fresh-note" id="freshness-msg"></p>
+        <details class="dh-details dh-details-card">
+          <summary><span class="section-title">Market prices &amp; rates</span><span class="fresh-badge" id="freshness-badge"></span></summary>
+          <p class="section-hint">Every automated input with the date it was last updated.</p>
+          <div id="freshness-body"><p class="section-hint">Loading…</p></div>
+          <div class="fresh-actions" id="freshness-actions"></div>
+          <p class="fresh-note" id="freshness-msg"></p>
+        </details>
       </section>
 
-      <!-- ============ Trading 212 sync ============
-           Read-only. Daily automatic read of positions, orders, dividends and
-           cash movements via the Trading 212 API (server-side credentials),
-           plus a manual "Sync now". See js/broker-sync.js and
-           supabase/functions/sync-trading212. -->
-      <section class="card glass" id="broker-sync-card">
-        <div class="card-header">
-          <div class="card-header-title">
-            <h2 class="section-title">Trading 212 Sync</h2>
-          </div>
-        </div>
-        <div id="broker-sync-body"><p class="section-hint">Loading…</p></div>
-      </section>
-
-      <!-- ============ Research Data ============
-           What a product itself is/contains - real, but not yours
-           until you hold it. Unchanged from before this pass: same
-           drop zone, same classify -> parse -> consolidate pipeline,
-           same upsert-current-composition behaviour. -->
-      <p class="datahub-section-label">Research Data</p>
+      <!-- Research documents: what a product itself is/contains - real, but
+           not yours until you hold it. Same drop zone and classify -> parse ->
+           consolidate pipeline as before; current composition only. -->
       <section class="card glass" id="import-card">
-        <div class="card-header">
-          <div class="card-header-title" data-info="data-hub-import" tabindex="0" role="button" aria-label="About this section">
-            <h2 class="section-title">Update Research Data</h2>
-          </div>
-        </div>
-        <p class="section-hint">Fund factsheets and detailed portfolio reports - current composition only, never accumulated history (see the section title for why).</p>
+        <details class="dh-details dh-details-card" id="research-details">
+          <summary><span class="section-title" data-info="data-hub-import">Research documents</span></summary>
+          <p class="section-hint">Fund factsheets and detailed portfolio reports - current composition only, never accumulated history.</p>
 
         <div class="drop-zone glass-quiet" id="drop-zone" tabindex="0" role="button" aria-label="Upload report files">
           <span class="drop-zone-icon" id="drop-zone-icon"></span>
@@ -126,13 +121,14 @@
         </div>
 
         <div class="source-chip-list" id="source-chip-list"></div>
+
+          <!-- Per-file processing timelines -->
+          <div id="processing-list" class="processing-list"></div>
+
+          <!-- Per-fund groups: Preview + Import -->
+          <div id="groups-list"></div>
+        </details>
       </section>
-
-      <!-- Per-file processing timelines -->
-      <div id="processing-list" class="processing-list"></div>
-
-      <!-- Per-fund groups: Preview + Import -->
-      <div id="groups-list"></div>
 
     </div>
   </main>
@@ -155,6 +151,7 @@
       <input id="wc-date" type="date">
     </div>
     <p class="wc-summary" id="wc-summary"></p>
+    <p class="wc-scope" id="wc-scope"></p>
     <div class="t212-review-table-scroll">
       <table class="t212-review-table" id="wc-table"></table>
     </div>
@@ -330,31 +327,31 @@
   </div>
 </div>
 
-<script src="js/version.js?v=01a7b345cc"></script>
-<script src="vendor/supabase-js-2.120.0.umd.js?v=01a7b345cc"></script>
-<script src="js/supabaseConfig.js?v=01a7b345cc"></script>
-<script src="js/supabaseClient.js?v=01a7b345cc"></script>
+<script src="js/version.js?v=444a089055"></script>
+<script src="vendor/supabase-js-2.120.0.umd.js?v=444a089055"></script>
+<script src="js/supabaseConfig.js?v=444a089055"></script>
+<script src="js/supabaseClient.js?v=444a089055"></script>
 
-<script src="js/utils.js?v=01a7b345cc"></script>
-<script src="js/calculations.js?v=01a7b345cc"></script>
-<script src="js/shell.js?v=01a7b345cc"></script>
-<script src="js/auth.js?v=01a7b345cc"></script>
-<script src="js/db.js?v=01a7b345cc"></script>
+<script src="js/utils.js?v=444a089055"></script>
+<script src="js/calculations.js?v=444a089055"></script>
+<script src="js/shell.js?v=444a089055"></script>
+<script src="js/auth.js?v=444a089055"></script>
+<script src="js/db.js?v=444a089055"></script>
 <!-- Only for getPortfolioDataAuto() - the ONE canonical "what does the
      user currently hold" definition every other page already uses
      (Overview, Portfolio Detail, Performance). Update Portfolio's own
      held-security check reuses it rather than re-deriving holdings
      from transactions/valuations a second, possibly-diverging way. -->
-<script src="js/analytics.js?v=01a7b345cc"></script>
+<script src="js/analytics.js?v=444a089055"></script>
 
-<script src="js/importer/field.js?v=01a7b345cc"></script>
-<script src="js/importer/numbers.js?v=01a7b345cc"></script>
-<script src="js/importer/pdfReader.js?v=01a7b345cc"></script>
-<script src="js/importer/classifier.js?v=01a7b345cc"></script>
-<script src="js/importer/monthlyFactsheetParser.js?v=01a7b345cc"></script>
-<script src="js/importer/holdingsReportParser.js?v=01a7b345cc"></script>
-<script src="js/importer/consolidate.js?v=01a7b345cc"></script>
-<script src="js/importer/geoClassifier.js?v=01a7b345cc"></script>
+<script src="js/importer/field.js?v=444a089055"></script>
+<script src="js/importer/numbers.js?v=444a089055"></script>
+<script src="js/importer/pdfReader.js?v=444a089055"></script>
+<script src="js/importer/classifier.js?v=444a089055"></script>
+<script src="js/importer/monthlyFactsheetParser.js?v=444a089055"></script>
+<script src="js/importer/holdingsReportParser.js?v=444a089055"></script>
+<script src="js/importer/consolidate.js?v=444a089055"></script>
+<script src="js/importer/geoClassifier.js?v=444a089055"></script>
 
 <!-- Tesseract.js - OCR runs fully client-side (WASM + Web Worker), same
      "loaded from a CDN, but the actual USER DATA never leaves the
@@ -363,8 +360,9 @@
      is never sent anywhere. See js/data-hub.js's runBpiScreenshotOcr()
      for the one place this global is actually called. -->
 
-<script src="js/data-freshness.js?v=01a7b345cc"></script>
-<script src="js/broker-sync.js?v=01a7b345cc"></script>
-<script src="js/data-hub.js?v=01a7b345cc"></script>
+<script src="js/data-freshness.js?v=444a089055"></script>
+<script src="js/data-hub-accounts.js?v=444a089055"></script>
+<script src="js/broker-sync.js?v=444a089055"></script>
+<script src="js/data-hub.js?v=444a089055"></script>
 </body>
 </html>
