@@ -13,14 +13,34 @@ where t.type in ('deposit', 'withdrawal')
 
 -- STEP 2 - create the connection in PREVIEW mode (write_enabled = false:
 -- the sync reads and reports, and writes NOTHING into transactions).
--- Replace the two uuids with what step 1 showed (cash_security_id may be null
--- if you have no deposits recorded; cash movements then show as "unmapped").
-insert into broker_connections (portfolio_id, account_id, cash_security_id, write_enabled)
-select p.id, '00000000-0000-0000-0000-000000000000'::uuid /* <- account_id */,
-       null::uuid /* <- cash_security_id */, false
-from portfolios p
-order by p.created_at limit 1
-on conflict (portfolio_id, broker) do nothing;
+-- Automatic: it finds your Trading 212 account (the one account with "212" in
+-- its name) and the "Cash" security. It stops with a clear message instead of
+-- guessing if it finds none or several. Safe to re-run (does nothing if the
+-- connection already exists).
+do $$
+declare
+  v_portfolio uuid;
+  v_account   uuid;
+  v_cash      uuid;
+  n_accounts  int;
+  n_cash      int;
+begin
+  select id into v_portfolio from portfolios order by created_at limit 1;
+  select count(*) into n_accounts from accounts where name ilike '%212%';
+  if n_accounts <> 1 then
+    raise exception 'Expected exactly one account with "212" in its name, found % - tell Claude what step 1 showed.', n_accounts;
+  end if;
+  select id into v_account from accounts where name ilike '%212%';
+  select count(*) into n_cash from securities where type = 'Cash';
+  if n_cash = 1 then select id into v_cash from securities where type = 'Cash'; end if;  -- else null: cash movements show as "unmapped"
+  insert into broker_connections (portfolio_id, account_id, cash_security_id, write_enabled)
+  values (v_portfolio, v_account, v_cash, false)
+  on conflict (portfolio_id, broker) do nothing;
+  raise notice 'Connection ready (preview mode). account=%, cash_security=%', v_account, v_cash;
+end $$;
+
+-- Check: expect 1 row, write_enabled = false.
+select id, account_id, cash_security_id, write_enabled, created_at from broker_connections;
 
 -- STEP 3 - ONLY after you have run a preview sync from Data Hub and reviewed
 -- the "pending" list there: allow it to insert the genuinely new transactions.
