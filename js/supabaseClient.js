@@ -23,5 +23,18 @@
     return;
   }
 
-  window.db = window.supabase.createClient(url, anonKey);
+  // Every request gets a deadline: a stalled connection or an overloaded
+  // service now becomes an error the page can show, not an endless spinner.
+  const REQUEST_TIMEOUT_MS = 20000;
+  const timedFetch = (input, init = {}) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(new Error("Request timed out")), REQUEST_TIMEOUT_MS);
+    if (init.signal) {
+      if (init.signal.aborted) ctrl.abort(init.signal.reason);
+      else init.signal.addEventListener("abort", () => ctrl.abort(init.signal.reason), { once: true });
+    }
+    return fetch(input, { ...init, signal: ctrl.signal }).finally(() => clearTimeout(timer));
+  };
+
+  window.db = window.supabase.createClient(url, anonKey, { global: { fetch: timedFetch } });
 })();
