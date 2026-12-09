@@ -118,7 +118,7 @@ Also measured: buy execution prices were 0.7-1.1% below that day's close (UETW 3
 3. T212: proceed to build the hybrid sync? Please look at the key-creation screen and tell me the exact permission checkbox names (no key needed).
 4. BPI: paste-box first?
 5. git history still contains the old mock portfolio file: leave it, or rewrite?
-6. Push/deploy: not done. 14 commits are local.
+6. Push/deploy: not done. 13 commits are local (not pushed).
 
 ## G. Still to do (your order)
 Centralised data architecture proposal (partly above: Supabase as source of truth; EODHD daily cron; T212 + BPI as sources with per-row source/date/retrieved), feature rationalisation audit (Capital, Simulator and the rest), Compass methodology, timing research.
