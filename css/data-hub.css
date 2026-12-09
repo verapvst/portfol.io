@@ -759,3 +759,14 @@
 .dh-goto { color: var(--ink); text-decoration: none; font-weight: 500; }
 .dh-goto { text-decoration: underline; text-decoration-color: var(--card-border); text-underline-offset: 3px; }
 .dh-goto:hover { text-decoration-color: var(--ink); }
+
+/* BPI documents block (js/bpi-documents.js) */
+#bpi-documents { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--card-border); }
+.dh-subhead { margin: 0 0 var(--sp-1); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.dh-link {
+  margin-left: var(--sp-2); padding: 0; border: none; background: none; cursor: pointer;
+  font: inherit; font-size: 12.5px; font-weight: 500; color: var(--ink);
+  text-decoration: underline; text-decoration-color: var(--card-border); text-underline-offset: 3px;
+}
+.dh-link:hover { text-decoration-color: currentColor; }
+#bpi-documents .dh-actions .val-form-cancel { flex: 0 0 auto; width: auto; padding-left: var(--sp-6); padding-right: var(--sp-6); }

@@ -2016,10 +2016,12 @@ function init() {
   renderBenchmarkTrackingCard().catch((err) => console.warn("Benchmark tracking card unavailable:", err));
 
   if (window.BrokerSync) window.BrokerSync.refresh();
+  if (window.BpiDocuments) window.BpiDocuments.refresh();
   if (window.DataFreshness) window.DataFreshness.render();
   if (window.DataHubAccounts) window.DataHubAccounts.refresh();
   onAuthChange(() => {
     if (window.BrokerSync) window.BrokerSync.refresh();
+    if (window.BpiDocuments) window.BpiDocuments.refresh();
     if (window.DataFreshness) window.DataFreshness.render();
     loadDbContext().then(renderGroups).then(() => window.DataHubAccounts && window.DataHubAccounts.refresh());
     renderBenchmarkTrackingCard().catch((err) => console.warn("Benchmark tracking card unavailable:", err));
