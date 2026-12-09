@@ -13,24 +13,43 @@
 
 let authSession = null;
 const authListeners = [];
+let lastAuthUserId = null;
 
-function onAuthChange(fn) {
-  authListeners.push(fn);
+/** Registers a listener for REAL auth changes: signing in, signing out, or a
+    different user. Token refreshes, the client's own INITIAL_SESSION event and
+    tab-refocus session checks do NOT notify (they used to, and every page
+    reloaded all its data on each of them: three loads on page open, and a
+    full reload every time the tab regained focus).
+    Pass { initial: true } for UI that must also be told the starting state
+    once initAuth() has resolved it (auth button, greeting, nav, values toggle).
+    Data-loading code should NOT set it - pages load explicitly after
+    initAuth(). */
+function onAuthChange(fn, opts) {
+  authListeners.push({ fn, initial: !!(opts && opts.initial) });
 }
 
 function currentUser() {
   return authSession?.user || null;
 }
 
+function notifyAuthListeners(onlyInitial) {
+  authListeners.forEach((l) => { if (!onlyInitial || l.initial) l.fn(authSession); });
+}
+
 async function initAuth() {
   if (!window.db) return;
   const { data } = await window.db.auth.getSession();
   authSession = data.session;
-  authListeners.forEach((fn) => fn(authSession));
+  lastAuthUserId = authSession?.user?.id || null;
+  notifyAuthListeners(true);
 
   window.db.auth.onAuthStateChange((_event, session) => {
-    authSession = session;
-    authListeners.forEach((fn) => fn(authSession));
+    authSession = session; // always keep the freshest token/session
+    const id = session?.user?.id || null;
+    if (id === lastAuthUserId) return; // refresh / INITIAL_SESSION / refocus: same user, nothing to reload
+    lastAuthUserId = id;
+    if (window.DataCache) window.DataCache.clearAll();
+    notifyAuthListeners(false);
   });
 }
 
@@ -51,7 +70,7 @@ async function signOutUser() {
 function initAuthButton(container) {
   if (!container) return;
   initValuesToggle(document.getElementById("values-toggle-slot"));
-  onAuthChange(() => initValuesToggle(document.getElementById("values-toggle-slot")));
+  onAuthChange(() => initValuesToggle(document.getElementById("values-toggle-slot")), { initial: true });
 
   const btn = document.createElement("button");
   btn.id = "auth-btn";
@@ -75,7 +94,7 @@ function initAuthButton(container) {
     }
   });
 
-  onAuthChange(render);
+  onAuthChange(render, { initial: true });
   container.appendChild(btn);
 }
 

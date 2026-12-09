@@ -398,7 +398,7 @@ function initNavigation(user) {
 
   expandedCategory = categoryForCurrentPage();
   renderNav(drawer);
-  onAuthChange(() => { expandedCategory = categoryForCurrentPage(); renderNav(drawer); });
+  onAuthChange(() => { expandedCategory = categoryForCurrentPage(); renderNav(drawer); }, { initial: true });
 
   const isOpen = () => document.body.classList.contains("nav-open");
 
@@ -490,7 +490,7 @@ function renderTopbar(container, user, { heading = "Portfolio Overview", subtitl
     onAuthChange(() => {
       const el = container.querySelector(".greeting");
       if (el) el.textContent = greetingFor(user);
-    });
+    }, { initial: true });
   }
 }
 

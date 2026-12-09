@@ -1226,7 +1226,7 @@ function getPortfolioDataPublicUnavailable(loadError) {
     renders blank; console.warn so a real bug doesn't hide silently. A
     signed-out failure never falls back to the mock - see
     getPortfolioDataPublicUnavailable()'s own comment for why. */
-async function getPortfolioDataAuto() {
+async function loadPortfolioDataAuto() {
   if (window.db && currentUser()) {
     try {
       return await getPortfolioDataLive();
@@ -1257,4 +1257,20 @@ async function getPortfolioDataAuto() {
     }
   }
   return getMockPortfolioData();
+}
+
+/** Concurrent callers for the same user share ONE load (page code reaches this
+    from an auth listener, an explicit initial call and sometimes a second
+    helper in the same tick - each used to start its own full fetch).
+    Sequential calls after it resolves still re-fetch: this removes
+    duplication, it does not add staleness. */
+let autoLoadInflight = null;
+let autoLoadKey = null;
+function getPortfolioDataAuto() {
+  const key = (typeof currentUser === "function" && currentUser()?.id) || "public";
+  if (autoLoadInflight && autoLoadKey === key) return autoLoadInflight;
+  autoLoadKey = key;
+  const p = loadPortfolioDataAuto().finally(() => { if (autoLoadInflight === p) autoLoadInflight = null; });
+  autoLoadInflight = p;
+  return p;
 }

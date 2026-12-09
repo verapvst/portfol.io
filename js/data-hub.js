@@ -1939,7 +1939,7 @@ function init() {
   onAuthChange(() => {
     loadDbContext().then(renderGroups);
     renderBenchmarkTrackingCard().catch((err) => console.warn("Benchmark tracking card unavailable:", err));
-  });
+  }, { initial: true });
   initAuth().then(loadDbContext);
 }
 

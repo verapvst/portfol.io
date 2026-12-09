@@ -91,7 +91,7 @@ function init() {
   initAuthButton($("auth-slot"));
 
   renderFeature();
-  onAuthChange(renderFeature);
+  onAuthChange(renderFeature, { initial: true });
   initAuth();
 }
 
