@@ -244,6 +244,16 @@ function eventAmountText(e) {
   return e.currency && e.currency !== "EUR" ? `${e.amount.toFixed(2)} ${e.currency}` : fmtEUR(e.amount);
 }
 
+/** "2.0145 shares @ €39.71" under a buy/sell - how many units that trade
+    moved and at what price per unit (amount / units). Only when the
+    transaction has units recorded. */
+function tradeDetailHTML(e) {
+  if ((e.eventType !== "buy" && e.eventType !== "sell") || !(e.quantity > 0)) return "";
+  const price = e.amount > 0 ? ` @ ${e.currency && e.currency !== "EUR" ? `${(e.amount / e.quantity).toFixed(2)} ${e.currency}` : fmtEUR(e.amount / e.quantity)}` : "";
+  const q = Number(e.quantity.toFixed(4));
+  return `<small class="act-fund-sub">${q} share${q === 1 ? "" : "s"}${price}</small>`;
+}
+
 function renderFeed() {
   const filter = FEED_FILTERS.find((f) => f.key === feedFilterKey);
   const events = allEvents
@@ -263,7 +273,7 @@ function renderFeed() {
       <div class="act-feed-row">
         <span class="act-feed-date">${new Date(`${e.date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
         <span class="act-feed-type type-${e.eventType}">${EVENT_TYPE_LABEL[e.eventType] || e.eventType}</span>
-        <span class="act-feed-name">${escapeHTML(e.securityName || e.accountName || e.title)}</span>
+        <span class="act-feed-name">${escapeHTML(e.securityName || e.accountName || e.title)}${tradeDetailHTML(e)}</span>
         <span class="act-feed-amount">${escapeHTML(eventAmountText(e))}</span>
       </div>`;
   }).join("");

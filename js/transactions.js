@@ -88,6 +88,7 @@ function renderTransactionsTable(container) {
       </td>
       <td><span class="type-badge ${t.type}">${t.type}</span>${t.voided ? `<span class="voided-tag">voided${t.corrected_by ? " · corrected" : ""}</span>` : ""}</td>
       <td class="amount-cell">${fmtNum(t.units)}</td>
+      <td class="amount-cell txn-fees">${(t.type === "buy" || t.type === "sell") && t.units > 0 && t.amount > 0 ? fmtNum(t.amount / t.units) : "—"}</td>
       <td class="amount-cell"><span class="txn-amount">${fmtNum(t.amount)}</span> <span class="txn-currency">${t.currency}</span></td>
       <td class="amount-cell txn-fees">${t.fees ? fmtNum(t.fees) : "—"}</td>
       <td>
@@ -105,7 +106,7 @@ function renderTransactionsTable(container) {
       <table class="transactions-table">
         <thead><tr>
           <th>Date</th><th>Security</th><th>Type</th>
-          <th class="amount-cell">Units</th><th class="amount-cell">Amount</th><th class="amount-cell">Fees</th><th></th>
+          <th class="amount-cell">Units</th><th class="amount-cell">Price / unit</th><th class="amount-cell">Amount</th><th class="amount-cell">Fees</th><th></th>
         </tr></thead>
         <tbody>${html}</tbody>
       </table>
