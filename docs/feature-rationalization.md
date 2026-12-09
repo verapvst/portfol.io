@@ -150,9 +150,7 @@ Approved by you and done, one commit each (revert any individually):
 | D3a / D3b | Overview: Top Holdings card, then Insights card removed | separate commits; D3b is the judgement call |
 | D6 | "Simulate a trade" kept as is | |
 
+| D7 | Top-up timing card removed (tracker kept) | One-off run first: `docs/top-up-timing-findings.md`; `scripts/timing-analysis.cjs` re-runs it; `timing-engine.js` kept for the tracker and the script |
+
 Not done:
-* **D7** (Top-up timing): the card is still there. Removing it before the one-off
-  research has been run would delete the only way to run it. Decision for you: run
-  the research now (I can do it from public price data), or remove the card and
-  skip it.
 * **D9** (robotics/AI research universe): counts were all 0 (checked by you 2026-12-09). One-off SQL `_deactivate_robotics_ai_research.sql` written (deactivates, does not delete); waiting for you to run it. The 3 Treasury ETFs and `market_projections` are untouched.

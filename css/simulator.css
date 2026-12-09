@@ -4,7 +4,7 @@
    coral = stale/bad, one restrained accent.
    ============================================================ */
 
-#sim-ticket-card, #sim-result-card, #timing-card, #tracker-card { margin-bottom: var(--sp-6); }
+#sim-ticket-card, #sim-result-card, #tracker-card { margin-bottom: var(--sp-6); }
 
 .sim-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-3); }
 
@@ -27,7 +27,7 @@
 .sim-btn:disabled { opacity: 0.5; cursor: default; }
 .sim-btn.sim-primary { background: var(--ink); color: #fff; border-color: var(--ink); }
 
-/* ---------- Tags (used by the top-up timing tables) ---------- */
+/* ---------- Tags (used by the top-up tracker table) ---------- */
 .sim-tag { font-size: 11px; font-weight: 500; padding: 2px 9px; border-radius: var(--r-pill); white-space: nowrap; }
 .sim-tag.is-primary { color: var(--positive); background: color-mix(in oklab, var(--positive) 14%, transparent); }
 .sim-tag.is-secondary { color: color-mix(in oklab, var(--amber-2) 80%, var(--ink)); background: color-mix(in oklab, var(--amber-1) 28%, transparent); }
@@ -88,18 +88,9 @@
 .sim-skipped summary { cursor: pointer; }
 .sim-skipped ul { margin: var(--sp-2) 0 0 var(--sp-5); line-height: 1.6; }
 
-/* ---------- Top-up timing / tracker ---------- */
-.tm-controls { margin-bottom: var(--sp-4); }
-.tm-status-line { margin-bottom: var(--sp-3); }
+/* ---------- Top-up tracker ---------- */
 .tm-table th.tm-num, .tm-table td.tm-num { text-align: right; white-space: nowrap; }
 .tm-table td:first-child { color: var(--ink); min-width: 230px; }
-.tm-table tr.tm-hindsight td { color: var(--muted); font-style: italic; background: var(--glass-quiet-bg); }
-.tm-table tr.tm-hindsight td:first-child { color: var(--muted); }
-.tm-nodata { padding: var(--sp-4); border-radius: var(--r-lg); background: var(--glass-quiet-bg); border: 1px solid var(--card-border); font-size: 13.5px; line-height: 1.55; color: var(--ink); }
-.tm-nodata.is-inline { margin-bottom: var(--sp-4); }
-.tm-nodata p { margin: var(--sp-2) 0; color: var(--muted); }
-.tm-nodata ol { margin: var(--sp-2) 0 0 var(--sp-5); color: var(--muted); }
-.tm-nodata code { font-size: 12px; background: rgba(255,255,255,0.6); padding: 1px 5px; border-radius: 4px; }
 .tm-etf + .tm-etf { margin-top: var(--sp-6); padding-top: var(--sp-4); border-top: 1px solid var(--card-border); }
 .tm-etf .sim-h3 { margin-top: 0; }
 .tm-etf .sim-tiles { grid-template-columns: repeat(4, 1fr); }

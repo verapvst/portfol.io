@@ -541,7 +541,6 @@ async function loadPage() {
   if (!window.db) {
     const msg = `<p class="sim-empty">${window.dbUnavailableReason || 'The database is unavailable.'}</p>`;
     $("sim-fresh-note").innerHTML = msg;
-    $("timing-body").innerHTML = msg;
     return;
   }
   try {
