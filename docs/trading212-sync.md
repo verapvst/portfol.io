@@ -63,7 +63,7 @@ of the unique ids).
 ## Daily schedule
 Run `supabase/migrations/_schedule_sync_trading212.sql` (replace `<SYNC_TOKEN>`;
 do not commit the edited copy). 07:15 UTC daily. Stop it with
-`select cron.unschedule('sync-trading212-daily');`.
+`select cron.unschedule('sync-trading212');`.
 
 ## Limits and costs
 * Trading 212 limits are per account: orders/dividends/transactions history 20
