@@ -7,9 +7,11 @@
 -- it each month). It never parses anything or touches your holdings: a new
 -- version just shows up in Data Hub -> BPI -> Documents as "New - to review".
 --
--- 1. In the v_token line, put the SAME value as the SYNC_TOKEN secret (the
---    one the Trading 212 schedule uses; it is shared by all functions).
---    Do NOT commit the edited file or paste the token in chat.
+-- 1. Nothing to paste: if the v_token line still holds the placeholder, the
+--    script reuses the token of your existing 'sync-trading212' job (the
+--    SYNC_TOKEN secret is shared by all functions) and never shows it.
+--    Only if you have no such job: put the SYNC_TOKEN value in the v_token
+--    line. Do NOT commit the edited file or paste the token in chat.
 -- 2. Run it. It schedules the job AND runs it once now.
 -- Safe to re-run: the same job name replaces the previous schedule.
 -- Daily 08:30 UTC (BPI publishes around mid-month; daily is the same cost as
@@ -22,8 +24,12 @@ declare
   v_url      text := 'https://mdsjlaniascmrktxvezh.supabase.co/functions/v1/fetch-bpi-documents';
   v_cmd      text;
 begin
-  if v_token like '<%' or length(v_token) < 32 then
-    raise exception 'Put your sync token in the v_token line first (at least 32 characters).';
+  if v_token like '<%' then
+    select substring(command from $r$x-sync-token'\s*,\s*'([^']+)'$r$) into v_token
+      from cron.job where jobname = 'sync-trading212' limit 1;
+  end if;
+  if v_token is null or v_token like '<%' or length(v_token) < 32 then
+    raise exception 'No sync token: schedule Trading 212 first, or put the SYNC_TOKEN value in the v_token line (at least 32 characters).';
   end if;
   v_cmd := format(
     $c$select net.http_post(url := %L, headers := jsonb_build_object('x-sync-token', %L, 'Content-Type', 'application/json'), body := '{}'::jsonb);$c$,
