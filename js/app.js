@@ -193,7 +193,7 @@ function renderAll(data) {
   // and ready for that page once it's built, just not called from here.
   renderAllocationSummary($("allocation-summary"), data);
 
-  // Health/Insights lean on per-holding facts (largest position, exact
+  // Health leans on per-holding facts (largest position, exact
   // holdings/accounts counts) that the public data path deliberately
   // never computes (analytics.js's getPortfolioDataPublic(), 0015) -
   // hidden for signed-out visitors rather than shown with zeroed-out
@@ -203,10 +203,8 @@ function renderAll(data) {
   // display directly instead.
   const signedIn = !!currentUser();
   $("health-card").style.display = signedIn ? "" : "none";
-  $("insights-card").style.display = signedIn ? "" : "none";
   if (signedIn) {
     renderPortfolioHealth($("portfolio-health"), data);
-    renderInsights($("portfolio-insights"), data);
   }
 }
 

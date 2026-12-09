@@ -662,11 +662,6 @@ const METRIC_DOCS = {
     calculation: "Plain counts (holdings, accounts, transactions, countries, asset classes, currencies) and two ratios (largest position weight, cash ratio).",
     source: "analytics.health, computed from portfolio/analytics - nothing stored.",
   },
-  "portfolio-insights": {
-    definition: "Rule-based observations about the portfolio - never AI-generated commentary.",
-    calculation: "Each sentence is the output of one fixed rule (e.g. \"largest position\", \"concentration if >50%\", \"cash below 5%\") evaluated against the current data.",
-    source: "ui.js:buildInsights().",
-  },
   "product-library": {
     definition: "Every product with research data on file - funds, ETFs, PPRs and unit-linked insurance products, whether or not you actually hold them. A research tool, distinct from Portfolio Detail (\"what do I have\").",
     calculation: "No calculation - a filtered/sorted view of security_details joined to securities. Products you actually hold (per Transactions) are marked \"Held\"; everything else is research-only.",

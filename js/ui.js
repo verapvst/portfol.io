@@ -361,66 +361,8 @@ function renderPortfolioHealth(container, data) {
     </div>`;
 }
 
-/* ---------- Portfolio Insights ----------
-   Rule-based insight sentences - computed from portfolio/analytics data,
-   never a stored or AI-generated paragraph. Each rule is a plain
-   function of the data; add a rule by adding a function, not a string.
-   Each also carries a `drill` target, since every insight is itself an
-   entry point into the topic it's about. */
-
-function buildInsights(data) {
-  const h = data.analytics.health;
-  const largestHolding = data.portfolio.holdings.find((x) => x.weight === h.largestPosition.weight);
-  const regions = data.analytics.regions.filter((r) => r.name !== "Unknown");
-  const topRegion = [...regions].sort((a, b) => b.weight - a.weight)[0];
-  const currency = data.analytics.currency;
-  const topCurrency = [...currency].sort((a, b) => b.weight - a.weight)[0];
-
-  const rules = [];
-
-  rules.push({
-    tone: "grey",
-    html: `<b>${h.largestPosition.name}</b> represents <b>${h.largestPosition.weight.toFixed(1)}%</b> of the portfolio.`,
-    drill: { type: "holding", id: largestHolding?.id },
-  });
-
-  if (h.largestPosition.weight > 50) {
-    rules.push({ tone: "orange", html: `Top holding exceeds <b>50%</b> - concentration risk.`, drill: { type: "health", id: "largest" } });
-  }
-
-  if (topRegion) {
-    rules.push({ tone: "grey", html: `<b>${topRegion.name}</b> represents <b>${topRegion.weight.toFixed(1)}%</b> of known geographic exposure.`, drill: { type: "region", id: topRegion.name } });
-  }
-
-  if (h.cashRatio < 5) {
-    rules.push({ tone: "grey", html: `Cash allocation is <b>${h.cashRatio.toFixed(1)}%</b> - no cash buffer currently held.`, drill: { type: "kpi", id: "cash" } });
-  }
-
-  rules.push({ tone: "grey", html: `Portfolio spans <b>${h.countriesCount} countries</b> and <b>${h.assetClassesCount} asset classes</b>.`, drill: { type: "health", id: "countries" } });
-
-  if (topCurrency && topCurrency.weight < 100) {
-    rules.push({ tone: "blue", html: `<b>${topCurrency.weight.toFixed(1)}%</b> of the portfolio is <b>${topCurrency.code}</b>-denominated.`, drill: { type: "currency", id: topCurrency.code } });
-  }
-
-  return rules;
-}
-
-function renderInsights(container, data) {
-  const rules = buildInsights(data);
-  container.innerHTML = `
-    <div class="insight-list">
-      ${rules.map((r) => `
-        <div class="insight-row drill-row" data-drill-type="${r.drill.type}" data-drill-id="${r.drill.id}" tabindex="0" role="button">
-          <span class="insight-dot" style="background:${familyGradientCSS(r.tone)}"></span>
-          <span class="insight-text">${r.html}</span>
-        </div>`).join("")}
-    </div>`;
-}
-
 window.buildKpiViewModels = buildKpiViewModels;
 window.renderSnapshot = renderSnapshot;
 window.renderAllocationSummary = renderAllocationSummary;
 window.renderExposure = renderExposure;
 window.renderPortfolioHealth = renderPortfolioHealth;
-window.buildInsights = buildInsights;
-window.renderInsights = renderInsights;

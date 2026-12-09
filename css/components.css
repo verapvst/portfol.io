@@ -873,23 +873,349 @@ th[data-info]:focus-visible {
 .health-value { font-size: 1.1rem; font-weight: 300; letter-spacing: -0.02em; }
 .health-label { margin-top: 3px; font-size: 11px; color: var(--muted); }
 
-/* ---------- Portfolio Insights - dense content, same rhythm as Health ---------- */
-#portfolio-insights { flex: 1; display: flex; flex-direction: column; justify-content: center; }
-.insight-list { display: flex; flex-direction: column; gap: var(--sp-2); }
-
-.insight-row {
+/* Every card shares the same padding, and is a flex column so its own
+   content can fill whatever natural height the card ends up at (see the
+   per-section flex-fill rules below) - each card in .overview-left /
+   .overview-right sizes to its own content now, not a paired sibling's. */
+.card {
+  border-radius: var(--r-3xl);
+  padding: var(--sp-8);
   display: flex;
-  align-items: flex-start;
-  gap: var(--sp-3);
-  font-size: 13.5px;
-  padding: var(--sp-2) 0;
-  border-top: 1px solid var(--card-border);
+  flex-direction: column;
+  transition: transform 0.5s cubic-bezier(0.22,1,0.36,1), box-shadow 0.5s cubic-bezier(0.22,1,0.36,1);
 }
-.insight-row:first-child { border-top: none; padding-top: 0; }
 
-.insight-dot { width: 6px; height: 6px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
-.insight-text { color: color-mix(in oklab, var(--ink) 85%, transparent); font-weight: 300; }
-.insight-text b { font-weight: 500; color: var(--ink); }
+/* .interactive gives every card the hover-lift (a general "glass" feel) -
+   but cursor:pointer is reserved for elements that are actually whole-
+   card click targets ([data-drill-type] directly on the card, e.g. KPI
+   cards and the Performance card). Cards whose click targets are
+   granular rows inside them (.drill-row) don't get a misleading
+   pointer cursor over their empty padding. */
+/* Hover lift only where hover exists - on touch it "sticks" after a tap. */
+@media (hover: hover) {
+  .card.interactive:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+}
+.card.interactive:focus-visible { outline: 2px solid var(--coral-2); outline-offset: 2px; }
+.card.interactive[data-drill-type] { cursor: pointer; }
+
+.card-header {
+  margin-bottom: var(--sp-6);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+/* A header followed by a hint tightens up - the hint reads as part of
+   the header block, not a separate paragraph with its own big gap. */
+.card-header:has(+ .section-hint) { margin-bottom: var(--sp-2); }
+
+.card-header-title { display: flex; align-items: center; }
+
+/* Titles are themselves the info-popover trigger now - no (i) icon.
+   Affordance is deliberately quiet: a soft underline fading in on
+   hover/focus, nothing that reads as a button or a link. */
+.card-header-title[data-info],
+.kpi-label[data-info],
+th[data-info] {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.card-header-title[data-info] .section-title,
+.kpi-label[data-info],
+th[data-info] {
+  text-decoration-line: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s ease;
+}
+
+.card-header-title[data-info]:hover .section-title,
+.card-header-title[data-info]:focus-visible .section-title,
+.kpi-label[data-info]:hover,
+.kpi-label[data-info]:focus-visible,
+th[data-info]:hover,
+th[data-info]:focus-visible {
+  text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+}
+
+.card-header-title[data-info]:focus-visible,
+.kpi-label[data-info]:focus-visible,
+th[data-info]:focus-visible {
+  outline: 2px solid var(--coral-2);
+  outline-offset: 3px;
+  border-radius: var(--r-sm);
+}
+
+.section-title { font-size: var(--fs-card-title); font-weight: 500; letter-spacing: -0.025em; color: var(--ink); }
+.section-hint { margin-top: 4px; margin-bottom: var(--sp-4); font-size: 12px; color: var(--muted); }
+
+/* ---------- Last Updated / Data as of - shared across every page, see
+   docs/data-freshness.md and js/utils.js:lastUpdatedHTML(). Deliberately
+   quiet (smaller/lighter than .section-hint) - a freshness caption, not
+   a headline. ---------- */
+.last-updated { display: block; margin-top: var(--sp-3); font-size: 11px; color: var(--muted); opacity: 0.85; }
+
+.pill-action {
+  border-radius: var(--r-pill);
+  padding: 6px var(--sp-3);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* margin-top:auto (not a fixed gap): pins the link to the bottom of
+   #holdings-table's box (see below) whatever height the row-stretch
+   gives that card - content top, action bottom, a normal card pattern
+   instead of a void under a short table. */
+.link-more {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--coral-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: var(--sp-6);
+}
+.link-more svg { width: 14px; height: 14px; }
+
+/* ---------- Portfolio Snapshot ----------
+   A compact, fixed 2x2 - independent cards, not tiles inside one merged
+   block, each a real .card.glass.interactive (same chrome as every
+   other section, #8 card consistency), each documenting itself through
+   its own kpi-label info popover. Deliberately always 2 columns (not a
+   count-driven responsive step): this grid lives inside the ~62.5%
+   left column now, not the full page width, so it doesn't need to
+   widen out at desktop the way a full-width row would. No sparkline:
+   Performance already shows the trend, repeating it here was noise. */
+.kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-6); }
+
+@media (max-width: 480px) {
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: var(--sp-3); }
+  .kpi-value { font-size: 1.375rem; }
+  .kpi-label { font-size: 12px; }
+}
+
+/* Icon sits immediately before the title, forming one horizontal header
+   row - not floating in a corner competing with the numbers below it. */
+.kpi-top { display: flex; align-items: center; gap: var(--sp-2); }
+.kpi-label { font-size: 13px; color: var(--muted); font-weight: 400; }
+
+/* Same colour/weight as every other icon in the product (#11 icon
+   consistency) - no extra opacity dimming that icon-btn/nav-icon/
+   drawer-icon don't also carry. */
+.kpi-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--coral-2);
+}
+
+.kpi-icon svg { width: 15px; height: 15px; }
+
+.kpi-value {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-kpi-value);
+  line-height: 1;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+}
+
+.kpi-sub { margin-top: var(--sp-2); font-size: var(--fs-caption); color: var(--muted); }
+
+/* ---------- Legend rows (donut) ---------- */
+.legend-list { display: flex; flex-direction: column; gap: var(--sp-3); width: 100%; }
+.legend-row { display: flex; align-items: center; gap: var(--sp-3); font-size: 14px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.legend-name { flex: 1; color: color-mix(in oklab, var(--ink) 80%, transparent); font-weight: 300; }
+.legend-value { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- Overview's Allocation summary card ---------- */
+#allocation-summary { flex: 1; display: flex; flex-direction: column; }
+#allocation-donut { flex: 1; display: flex; align-items: center; justify-content: center; }
+
+/* Two small facts, not a map - the full geography breakdown lives on the
+   dedicated Allocation page (see renderAllocationSummary in ui.js). */
+.allocation-geo-highlight {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--card-border);
+  font-size: 13px;
+  color: var(--muted);
+}
+.allocation-geo-highlight b { color: var(--ink); font-weight: 500; }
+
+/* ---------- Tab bar (reused by future pages - Data Hub today, Product
+   Library / Allocation / Simulator once built; not rendered on Overview
+   anymore, see renderExposure in ui.js) ---------- */
+.tab-bar { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-pill); }
+
+/* ---------- Filter pills (time-range selectors) ----------
+   Retired when Overview's Performance card dropped its inline range
+   filter (docs/information-architecture.md moved that control to its
+   own Performance page), restored now that Performance actually needs
+   it - the same primitive, not a rebuilt one. */
+.filter-pills { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-pill); }
+
+.filter-pill {
+  padding: 8px 16px;
+  border-radius: var(--r-pill);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+  transition: all 0.2s ease;
+}
+
+.filter-pill.active { background: #fff; color: var(--ink); box-shadow: var(--shadow-float); }
+
+.tab-btn {
+  padding: 8px 16px;
+  border-radius: var(--r-pill);
+  font-size: 13px;
+  color: var(--muted);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+/* Glass-grey, not the brand gradient (UI/UX Roadmap v1.1 #5/#7) - the
+   gradient is reserved for the logo, the main performance line, the
+   active nav indicator and hero highlights. A selected tab is a state
+   change, not a call to action. */
+.tab-btn.active {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+}
+
+/* ---------- Horizontal bar-fill primitive ----------
+   Ranked-list allocation view (Security/Account Allocation on the
+   Allocation page) - a labelled row per item, its own bar-track/bar-fill
+   underneath. Kept generic (no page-specific class name) so it's ready
+   for whatever else eventually wants a ranked bar list (goals, future
+   Risk factor weights). */
+.bar-row { padding: var(--sp-3) 0; border-top: 1px solid var(--card-border); }
+.bar-row:first-child { border-top: none; padding-top: 0; }
+.bar-row.drill-row { cursor: pointer; }
+
+.bar-row-label { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); font-size: 13.5px; }
+.bar-row-name { font-weight: 400; color: var(--ink); }
+.bar-row-value { color: var(--muted); flex-shrink: 0; white-space: nowrap; }
+
+.bar-track {
+  margin-top: 8px;
+  height: 6px;
+  width: 100%;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--border) 70%, transparent);
+  overflow: hidden;
+}
+
+.bar-fill { height: 100%; border-radius: var(--r-pill); }
+
+/* ---------- Exposure (world map) ----------
+   A hex grid tiled over real landmass, not a political map: no country
+   borders, but each country's real shape reads as a small cluster of
+   hexagons (brand-gradient colour by weight) instead of collapsing to
+   one dot. Ocean gets no hexes at all; unexposed land gets a faint
+   neutral grey cluster (see charts.js for how each hex's country is
+   determined - a canvas raster of the real topojson geometry, sampled
+   once per hex). One <g class="country-shape"> per country, holding
+   all of that country's hexes as children - hover/click targets the
+   whole cluster, not individual cells. */
+.geo-layout { display: grid; grid-template-columns: 1fr 1.15fr; gap: var(--sp-8); align-items: center; }
+.map-wrap { position: relative; min-width: 0; }
+#worldmap { width: 100%; height: auto; display: block; }
+.geo-legend-row { cursor: default; }
+.country-shape { transition: filter 0.15s ease; cursor: default; }
+.country-shape path { transition: opacity 0.15s ease; }
+.country-shape:hover, .country-shape.is-highlighted { filter: brightness(1.18); }
+
+.map-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 8px;
+  transform: translate(-50%, -120%);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+  z-index: 5;
+}
+.map-tooltip.visible { opacity: 1; }
+
+@media (max-width: 767px) {
+  .geo-layout { grid-template-columns: 1fr; }
+}
+
+/* ---------- Holdings table ---------- */
+/* Scrolls inside its own box on narrow screens instead of the whole page. */
+/* #holdings-table fills the card (row-stretch); the table stays at its
+   natural height, .link-more's margin-top:auto absorbs the rest. */
+#holdings-table { flex: 1; display: flex; flex-direction: column; }
+.table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+.holdings-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+
+.holdings-table th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  padding: 0 var(--sp-2) var(--sp-3) 0;
+}
+
+.holdings-table td {
+  padding: var(--sp-6) var(--sp-2) var(--sp-6) 0;
+  border-top: 1px solid var(--card-border);
+  vertical-align: middle;
+}
+
+.holdings-table tbody tr { cursor: pointer; transition: background 0.15s ease; }
+.holdings-table tbody tr:hover { background: color-mix(in oklab, white 50%, transparent); }
+
+.holdings-table th:not(:first-child), .holdings-table td:not(:first-child) { text-align: right; }
+.holdings-table th:nth-child(2), .holdings-table td:nth-child(2) { text-align: left; }
+
+.asset-name { font-weight: 300; }
+.asset-ticker { margin-top: 2px; font-size: 12px; color: var(--muted); }
+
+.type-chip {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ---------- Portfolio Health ----------
+   Compact by design (small tiles, dense content) - not a smaller card,
+   a denser one; padding and header rhythm match every other section.
+   4 columns holds up at the right column's ~37.5% width or full-width
+   (tablet, once .overview-columns collapses to one column) - only true
+   mobile needs fewer columns. */
+#portfolio-health { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.health-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-3); }
+
+.health-tile {
+  padding: var(--sp-3);
+  border-radius: var(--r-lg);
+  text-align: center;
+}
+
+.health-value { font-size: 1.1rem; font-weight: 300; letter-spacing: -0.02em; }
+.health-label { margin-top: 3px; font-size: 11px; color: var(--muted); }
+
 
 /* Every card shares the same padding, header height and header-to-
    content spacing (see .card, .card-header) - tertiary sections (Health,
