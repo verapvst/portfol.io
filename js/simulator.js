@@ -34,14 +34,12 @@ const state = {
   brokers: [],
   rates: {},
   inflation: null,
-  projections: [],
   fresh: [],
   priceCache: new Map(),
   lastRun: null,
 };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : null);
 
 function daysSince(dateStr) {
   if (!dateStr) return null;
@@ -62,14 +60,12 @@ const eur = (v) => (v == null || !Number.isFinite(v) ? "—" : fmtEUR(v));
 
 async function loadMarketData() {
   const db = window.db;
-  const [freshRes, projRes, cpiRes, ...rateRes] = await Promise.all([
+  const [freshRes, cpiRes, ...rateRes] = await Promise.all([
     db.from("market_data_freshness").select("*"),
-    db.from("market_projections").select("*").order("topic").order("published_date", { ascending: false }),
     db.from("inflation_rates").select("date, value").eq("series", "cpi_us").order("date", { ascending: false }).limit(14),
     ...TREASURY_BUCKETS.map((b) => db.from("risk_free_rates").select("date, rate_pct, fetched_at").eq("maturity", b.key).order("date", { ascending: false }).limit(1)),
   ]);
   state.fresh = freshRes.error ? [] : freshRes.data || [];
-  state.projections = projRes.error ? [] : projRes.data || [];
   state.rates = {};
   TREASURY_BUCKETS.forEach((b, i) => {
     const row = rateRes[i].data?.[0];
@@ -172,7 +168,7 @@ async function refreshFunction(name, body, label, slowNote) {
     if (error) throw error;
     if (data?.error) throw new Error(data.error);
     await loadMarketData();
-    renderFreshness(); renderRates();
+    renderFreshness();
     msg.textContent = `${label} refreshed.`;
   } catch (err) {
     msg.className = "sim-note is-error";
@@ -200,62 +196,9 @@ async function refreshYields() {
     if (i < TREASURY_BUCKETS.length - 1) await new Promise((res) => setTimeout(res, 13000));
   }
   await loadMarketData();
-  renderFreshness(); renderRates();
+  renderFreshness();
   $("sim-fresh-msg").className = failed.length ? "sim-note is-error" : "sim-note";
   $("sim-fresh-msg").textContent = failed.length ? `Some yields couldn't be refreshed - ${failed.join("; ")}` : "Treasury yields refreshed.";
-}
-
-function renderRates() {
-  const groups = ["Short", "Mid", "Long"];
-  const cells = groups.map((g) => {
-    const items = TREASURY_BUCKETS.filter((b) => b.group === g).map((b) => {
-      const r = state.rates[b.key];
-      return `
-        <div class="sim-rate">
-          <span class="sim-rate-label">${b.label}</span>
-          <span class="sim-rate-value">${r ? pct(r.rate) : "—"}</span>
-          <span class="sim-rate-date">${r ? `as of ${fmtDay(r.date)}` : "no data yet"}</span>
-        </div>`;
-    }).join("");
-    return `<div class="sim-rate-group"><p class="sim-rate-group-title">${g}</p>${items}</div>`;
-  }).join("");
-
-  const infl = state.inflation;
-  const r10 = state.rates["10year"];
-  const real10 = infl?.yoyPct != null && r10 ? ((1 + r10.rate / 100) / (1 + infl.yoyPct / 100) - 1) * 100 : null;
-  $("sim-rates-body").innerHTML = `
-    <div class="sim-rate-grid">${cells}</div>
-    <div class="sim-infl">
-      <div class="sim-rate"><span class="sim-rate-label">US inflation (CPI, year on year)</span><span class="sim-rate-value">${infl?.yoyPct != null ? pct(infl.yoyPct) : "—"}</span><span class="sim-rate-date">${infl ? `as of ${fmtDay(infl.date)}` : "no data yet"}</span></div>
-      <div class="sim-rate"><span class="sim-rate-label">Real 10-year yield (yield minus inflation)</span><span class="sim-rate-value">${real10 != null ? pct(real10) : "—"}</span><span class="sim-rate-date">${r10 && infl?.yoyPct != null ? "derived from the two figures above" : "needs both"}</span></div>
-    </div>
-    <p class="sim-note">US Treasury yields from Alpha Vantage; CPI from Alpha Vantage (US Bureau of Labor Statistics data). The 3-month yield is the risk-free rate used for Sharpe ratios.</p>`;
-}
-
-function renderOutlook() {
-  if (!state.projections.length) { $("sim-outlook-body").innerHTML = `<p class="sim-empty">No projections loaded yet (run migration 0040).</p>`; return; }
-  const byTopic = new Map();
-  for (const p of state.projections) {
-    if (!byTopic.has(p.topic)) byTopic.set(p.topic, []);
-    byTopic.get(p.topic).push(p);
-  }
-  $("sim-outlook-body").innerHTML = [...byTopic.entries()].map(([topic, items]) => `
-    <div class="sim-outlook-topic">
-      <p class="sim-outlook-title">${esc(topic)}</p>
-      ${items.map((p) => {
-        const url = safeUrl(p.source_url);
-        return `
-        <div class="sim-proj">
-          <div class="sim-proj-head">
-            <span class="sim-proj-metric">${esc(p.metric)}${p.horizon ? ` <small>(${esc(p.horizon)})</small>` : ""}</span>
-            <span class="sim-tag ${p.confidence === "primary" ? "is-primary" : "is-secondary"}">${p.confidence === "primary" ? "primary source" : "secondary coverage"}</span>
-          </div>
-          <p class="sim-proj-value">${esc(p.value_text)}</p>
-          ${p.scope_note ? `<p class="sim-proj-note">${esc(p.scope_note)}</p>` : ""}
-          <p class="sim-proj-src">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(p.source_name)}</a>` : esc(p.source_name)} · published ${p.published_date ? fmtDay(p.published_date) : "date not stated"} · retrieved ${fmtDay(p.retrieved_at)}</p>
-        </div>`;
-      }).join("")}
-    </div>`).join("");
 }
 
 /* ---------- Trade ticket ---------- */
@@ -684,8 +627,6 @@ async function loadPage() {
     $("sim-fresh-msg").textContent = err.message || String(err);
   }
   renderFreshness();
-  renderRates();
-  renderOutlook();
   renderTicket();
   if (window.TopUpTools) window.TopUpTools.init({ signedIn: state.signedIn });
 }
