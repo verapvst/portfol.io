@@ -174,7 +174,7 @@ const DataHubAccounts = (() => {
     { name: "ETF holding values (units × price)", source: "Your transactions × ETF prices", when: "Sundays, 08:00 UTC", info: derivedInfo, goto: ["Manual update", "t212-advanced", true] },
     { name: "S&P 500 and Nasdaq-100", source: "Alpha Vantage (SPY / QQQ)", when: "Sundays, 23:10 UTC", info: () => freshInfo(["Benchmark"]), goto: ["Weekly benchmark update", "update-benchmarks-card", false] },
     { name: "US Treasury yields", source: "Alpha Vantage", when: "Weekdays, 23:10 UTC", info: () => freshInfo(["US Treasury yield"]), goto: ["Refresh now", "freshness-card", true] },
-    { name: "US inflation (CPI)", source: "Alpha Vantage", when: "Mondays, 23:20 UTC", info: () => freshInfo(["US inflation"]), goto: ["Refresh now", "freshness-card", true] },
+    { name: "US inflation (CPI)", source: "Alpha Vantage", when: "Monthly, 18th 23:20 UTC", info: () => freshInfo(["US inflation"]), goto: ["Refresh now", "freshness-card", true] },
   ];
   const ASSISTED = [
     { name: "Fund facts, costs and holdings", source: "BPI website (public PDFs), downloaded on request", when: "Monthly - BPI publishes mid-month", info: () => freshInfo(["Fund facts"]), goto: ["Check for new version", "account-bpi", false] },

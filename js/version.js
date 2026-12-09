@@ -7,7 +7,7 @@
    the HTML bypassing the cache and reload once. If it still disagrees (CDN
    lag), show a notice instead of looping.
    Must be the first script on the page. */
-window.APP_BUILD = "8e9818cbd9";
+window.APP_BUILD = "c12568f712";
 /* pfMark: a named timestamp for the ?perf=1 diagnostic (js/perf.js). Costs
    nothing when the diagnostic is off. */
 window.pfMark = function (n) { try { performance.mark("pf:" + n); } catch (e) {} };
