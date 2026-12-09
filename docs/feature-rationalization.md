@@ -155,4 +155,4 @@ Not done:
   research has been run would delete the only way to run it. Decision for you: run
   the research now (I can do it from public price data), or remove the card and
   skip it.
-* **D9** (robotics/AI + Treasury research universe): waiting for the SQL result in section 3.
+* **D9** (robotics/AI research universe): counts were all 0 (checked by you 2026-12-09). One-off SQL `_deactivate_robotics_ai_research.sql` written (deactivates, does not delete); waiting for you to run it. The 3 Treasury ETFs and `market_projections` are untouched.
