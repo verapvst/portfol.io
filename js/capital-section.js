@@ -1,44 +1,30 @@
 /* ============================================================
-   capital.js - the Capital page ("how much money have I put in, and
-   what's it worth today?"). Split out of performance.js (Performance &
-   Capital split) - Performance keeps every return/risk figure (TWR,
-   XIRR, Annual Returns, Benchmark Comparison, Risk & Quant Metrics),
-   this page keeps every capital-flow figure (Contributions, Invested
-   Capital, Unrealised Gain, Portfolio Value Over Time). Reads the exact
-   same data.analytics.performance / data.history.valueSeries fields
-   performance.js already reads - never a second calculation, just a
-   different arrangement of the same numbers.
-
-   Deliberately has no scope selector (Portfolio/Accounts/Strategies/
-   Securities) - no per-scope raw € value series or per-scope capital-
-   flow breakdown exists in the data model (only each scope's own
-   cash-flow-neutral INDEX, which is a return concept and stays on the
-   Performance page). Both sections here are whole-portfolio only, same
-   as before the split.
+   capital-section.js - the "Capital" section at the bottom of the
+   Performance page ("how much money have I put in, and what's it worth
+   today?"). Used to be its own page (decision D1: merged, because every
+   figure here is the same data.analytics.performance / data.history
+   .valueSeries field the Performance page already reads - never a second
+   calculation). Whole-portfolio only: it deliberately does NOT follow the
+   scope selector above it (no per-scope raw € series or capital-flow
+   breakdown exists in the data model; only each scope's own cash-flow-
+   neutral index does, and that is a return concept).
+   performance.js calls window.CapitalSection.render(data) on every
+   (re)load. Uses $, formatDateTick from performance.js.
    ============================================================ */
-
-function $(id) { return document.getElementById(id); }
 
 /** Ranges shorter than the series' real granularity legitimately resolve
     to <2 points - that renders as "insufficient data" (see draw() below),
     same honesty rule as everywhere else in this app, never a stretched
     or interpolated-to-fit line. */
-const RANGE_DAYS = { "1M": 30, "3M": 91, "1Y": 365, "3Y": 365 * 3 };
+const CAP_RANGE_DAYS = { "1M": 30, "3M": 91, "1Y": 365, "3Y": 365 * 3 };
 
 function filterSeriesByRange(series, range) {
   if (range === "All") return series;
   const lastDate = new Date(series[series.length - 1].date);
   const startDate = range === "YTD"
     ? new Date(lastDate.getFullYear(), 0, 1)
-    : new Date(lastDate.getTime() - RANGE_DAYS[range] * 86400000);
+    : new Date(lastDate.getTime() - CAP_RANGE_DAYS[range] * 86400000);
   return series.filter((p) => new Date(p.date) >= startDate);
-}
-
-/** Compact "Mon 'YY" x-axis tick label - the tooltip keeps the full ISO
-    date, this is only for the axis where 100+ points need to fit. */
-function formatDateTick(dateStr) {
-  const d = new Date(dateStr);
-  return d.toLocaleDateString("en-GB", { month: "short", year: "2-digit" }).replace(" ", " '");
 }
 
 let capFilterClickHandler = null;
@@ -173,30 +159,9 @@ function renderContributions(data) {
 }
 
 
-async function init() {
-  const user = { initial: "V", name: "Vera Sousa", role: "Long-term investor", greetingName: "Vera" };
-
-  initDrawer();
-  initInfoPopovers();
-  initDrillDown();
-
-  renderTopbar($("topbar"), user, {
-    heading: "Capital",
-    subtitle: "How much money you've put in, taken out, and what it's worth today.",
-  });
-  initNavigation(user);
-  initAuthModal();
-  initAuthButton($("auth-slot"));
-
-  const loadAndRender = async (data) => {
-    setCurrentPortfolioData(data);
+window.CapitalSection = {
+  render(data) {
     renderContributions(data);
     renderValueChart(data);
-  };
-
-  onAuthChange(async () => { loadAndRender(await getPortfolioDataAuto()); });
-  await initAuth();
-  await loadAndRender(await getPortfolioDataAuto());
-}
-
-document.addEventListener("DOMContentLoaded", init);
+  },
+};

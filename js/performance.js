@@ -1,7 +1,7 @@
 /* ============================================================
    performance.js - the Performance page ("how has my portfolio done?" -
    returns only; "how much capital is here" lives on the separate
-   Capital page, js/capital.js, per the Performance & Capital split).
+   the Capital section at the bottom, js/capital-section.js).
    Reads data.analytics.performance (+ each scope's own dailySeries), the
    exact fields Overview's Performance card already reads (analytics.js/
    repository.js - getPortfolioDataAuto()) - this page is that card's
@@ -203,7 +203,7 @@ function renderStats(data, scopeType, scopeId) {
     // whole portfolio's own cash flows - deliberately not windowed by
     // the period selector above (a "1W XIRR" isn't a meaningful figure)
     // and deliberately portfolio-only, same as before. Unrealised Gain
-    // moved to the Capital page (Performance & Capital split) - it's a
+    // moved to the Capital section (merged into this page) - it's a
     // € gain against cost basis, not a %-return, so it no longer
     // competes for space in this returns-only tile row.
     const investorReturnValue = perf.investorReturnAvailable ? fmtPct(perf.investorReturnPct) : "Insufficient history";
@@ -349,7 +349,7 @@ function renderBenchmarkSection(data, scopeType, scopeId) {
   // brand gradient stroke and (via valueLookup below) the real € figure
   // in its tooltip line - an account/strategy/security scope has no
   // raw € series of its own in the data model, so it draws as a plain
-  // named series instead, same honest gap js/capital.js:renderValueChart()
+  // named series instead, same honest gap js/capital-section.js:renderValueChart()
   // (Portfolio Value Over Time, moved there in the Performance & Capital
   // split) already documents for the raw € chart.
   const seriesDefs = [
@@ -535,7 +535,7 @@ function renderQuantMetrics(data, scopeType, scopeId) {
    scopeBundle()). No per-scope raw € value series exists in the data
    model (only each scope's own cash-flow-neutral INDEX, already read
    via scopeBundle().dailySeries for the scoped Benchmark Comparison
-   chart) - the raw € chart lives on the Capital page instead (Portfolio
+   chart) - the raw € chart lives in the Capital section below instead (Portfolio
    Value Over Time, whole-portfolio only, no scope selector of its own),
    exactly the "keep Value and Performance separate" split this app's
    design already applies everywhere else. */
@@ -651,7 +651,7 @@ async function init() {
 
   renderTopbar($("topbar"), user, {
     heading: "Performance",
-    subtitle: "How the portfolio has performed. For contributions and value over time, see Capital.",
+    subtitle: "How the portfolio has performed, and how much money is in it.",
   });
   initNavigation(user);
   initAuthModal();
@@ -662,6 +662,7 @@ async function init() {
     renderScopeSelector(data);
     renderScopedRangeSelector(data);
     renderScopedSections(data);
+    if (window.CapitalSection) window.CapitalSection.render(data);
   };
 
   onAuthChange(async () => { loadAndRender(await getPortfolioDataAuto()); });

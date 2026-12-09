@@ -169,22 +169,16 @@ const NAV_CATEGORIES = [
       // "what do I own" was surface area without a real distinction.
       // Labelled "Holdings", not "Portfolio" - the CATEGORY above this
       // item is already "Portfolio" (it covers Overview/Holdings/
-      // Performance/Capital, genuinely everything), so a second
+      // Performance, genuinely everything), so a second
       // "Portfolio" one level down for specifically "what do I own"
       // was confusing about which one it meant. File stays
       // portfolio.html - only the nav label and page heading changed,
       // not the URL (avoids breaking any existing link/bookmark to it).
       { label: "Holdings", href: "portfolio.html" },
-      // Performance & Capital split (this session): two different
-      // questions that used to share one page - Performance is "how has
-      // it done" (returns, scope-aware: TWR/XIRR/Annual Returns/
-      // Benchmark Comparison/Risk & Quant Metrics), Capital is "how much
-      // is here" (Contributions/Invested Capital/Unrealised Gain/
-      // Portfolio Value Over Time, always whole-portfolio). Two nav
-      // entries, not a tab toggle inside one page, matching how every
-      // other top-level question in this app already gets its own page.
+      // Performance (returns, scope-aware) with a whole-portfolio Capital
+      // section at the bottom (money in/out, value over time; the old
+      // Capital page was merged in, decision D1).
       { label: "Performance", href: "performance.html" },
-      { label: "Capital", href: "capital.html" },
       // Monthly routine: what is due / recorded.
       { label: "Activity", href: "calendar.html" },
     ],
@@ -649,7 +643,7 @@ const METRIC_DOCS = {
     source: "analytics.performance.accountPerformance / strategyPerformance / securityPerformance, computed in analytics.js from the same valuations/transactions as everything else - one engine, not a page-local recalculation. \"Insufficient history\" shows instead of a fabricated 0% when this scope has fewer than 2 dated observations yet, or (for accounts, calculations.js:MIN_DAYS_FOR_ACCOUNT_RETURN) fewer than 30 real days of history - a brand-new account's first return is real but overconfident to headline this early, added after Trading 212's own first 11 days produced exactly that case.",
   },
   "contributions": {
-    definition: "How much money you've personally put in, separate from how well it's performed (Performance & Capital split - this card lives on the Capital page, returns live on Performance). Total Contributions/Withdrawals are real deposit/withdrawal transactions only - a Buy is NOT counted here, since it's an internal move from cash into a security, not new money entering the portfolio (see calculations.js:PORTFOLIO_EXTERNAL_CASH_FLOW_TYPES). Investment Gains = Current Value − Net Contributions, a genuinely different figure from Unrealised Gain further down this same card (which is measured against Invested Capital/cost basis, not net external cash flow) - both are correct, they answer different questions.",
+    definition: "How much money you've personally put in, separate from how well it's performed (this card lives in the Capital section of the Performance page, returns live on Performance). Total Contributions/Withdrawals are real deposit/withdrawal transactions only - a Buy is NOT counted here, since it's an internal move from cash into a security, not new money entering the portfolio (see calculations.js:PORTFOLIO_EXTERNAL_CASH_FLOW_TYPES). Investment Gains = Current Value − Net Contributions, a genuinely different figure from Unrealised Gain further down this same card (which is measured against Invested Capital/cost basis, not net external cash flow) - both are correct, they answer different questions.",
     calculation: "netContributions = contributionsTotal − withdrawalsTotal; investmentGains = totalValue − netContributions; unrealisedGain = totalValue − investedCapital. No new calculation engine - every input is a field analytics.js already computes.",
     source: "analytics.performance.contributionsTotal/withdrawalsTotal/totalValue/investedCapital/unrealisedGain. If no deposit/withdrawal transactions are recorded yet, Net Contributions reads €0 and Investment Gains equals the portfolio's full value - flagged with an explicit note rather than presented as a real growth figure.",
   },

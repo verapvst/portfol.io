@@ -41,7 +41,7 @@ const SECURITY_TYPES = ["Fund", "ETF", "Stock", "Bond", "Cash", "Other"];
 /** Compact "Mon 'YY" x-axis tick label - the tooltip keeps the full ISO
     date, this is only for the axis where many points need to fit. Every
     page with a date-axis chart defines its own copy of this (app.js,
-    performance.js, capital.js) rather than sharing one - same
+    performance.js, capital-section.js) rather than sharing one - same
     convention followed here. */
 function formatDateTick(dateStr) {
   const d = new Date(dateStr);

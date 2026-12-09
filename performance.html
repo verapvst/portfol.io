@@ -8,11 +8,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="css/theme.css?v=02a52620a2">
-<link rel="stylesheet" href="css/layout.css?v=02a52620a2">
-<link rel="stylesheet" href="css/components.css?v=02a52620a2">
-<link rel="stylesheet" href="css/performance.css?v=02a52620a2">
-<meta name="app-build" content="02a52620a2">
+<link rel="stylesheet" href="css/theme.css?v=7ec99930ab">
+<link rel="stylesheet" href="css/layout.css?v=7ec99930ab">
+<link rel="stylesheet" href="css/components.css?v=7ec99930ab">
+<link rel="stylesheet" href="css/performance.css?v=7ec99930ab">
+<meta name="app-build" content="7ec99930ab">
 </head>
 <body>
 <div id="app">
@@ -41,7 +41,7 @@
          page's own scope row (js/portfolio.js:renderScopeSelector()).
          Controls the stat tiles, Annual Returns, Benchmark Comparison
          and Risk & Quant Metrics below - the raw € Portfolio Value Over
-         Time chart moved to the Capital page (Performance & Capital
+         Time chart moved to the Capital section below (Performance & Capital
          split) precisely because it has no per-scope series to be
          controlled by this selector in the first place (no per-scope
          raw € series exists in the data model). -->
@@ -62,13 +62,12 @@
          account cash-flow aggregation exists yet) and is replaced with
          Volatility/Max Drawdown when an account/strategy/security is
          selected, rather than shown as a fabricated or silently-stale
-         portfolio-wide number. Unrealised Gain moved to the Capital page
-         (Performance & Capital split) - it's a € gain against cost
+         portfolio-wide number. Unrealised Gain lives in the Capital section at the bottom of this page - it's a € gain against cost
          basis, not a %-return, so it now lives with Contributions/
          Invested Capital instead of here. Period-windowed by the row
          below (1W/1M/3M/6M/YTD/1Y/Since Inception) - a different range
          control from Capital's own Portfolio Value Over Time filter-
-         pills, on purpose (js/capital.js's own comment on this). -->
+         pills, on purpose (js/capital-section.js's own comment on this). -->
     <div class="filter-pills glass-quiet" id="perf-scoped-range-row"></div>
     <div class="perf-stats-grid" id="perf-stats-grid"></div>
 
@@ -120,23 +119,48 @@
       <div class="quant-metrics-grid" id="quant-metrics-grid"></div>
     </section>
 
+    <!-- ============ Capital (merged in from the old Capital page, D1) ============
+         Whole-portfolio, "how much money is here" - does NOT follow the
+         scope selector above. Rendered by js/capital-section.js. -->
+    <p class="section-hint" id="capital-section-note" style="margin-top: var(--sp-6)">Capital - money in, money out and value over time. Whole portfolio; the scope selector above doesn't apply here.</p>
+    <section class="card glass interactive" id="contributions-card" hidden>
+      <div class="card-header">
+        <div class="card-header-title" data-info="contributions" tabindex="0" role="button" aria-label="About this metric">
+          <h2 class="section-title">Contributions</h2>
+        </div>
+      </div>
+      <div id="contributions-body"></div>
+    </section>
+
+    <section class="card glass interactive" id="capital-chart-card">
+      <div class="card-header">
+        <div class="card-header-title" data-info="investment-performance" tabindex="0" role="button" aria-label="About this metric">
+          <h2 class="section-title">Portfolio Value Over Time</h2>
+        </div>
+        <div class="filter-pills glass-quiet" id="cap-filters"></div>
+      </div>
+      <div id="cap-linechart-container"></div>
+      <p class="chart-legend-note" id="cap-chart-caption"></p>
+    </section>
+
   </main>
 
 </div>
 
-<script src="js/version.js?v=02a52620a2"></script>
-<script src="vendor/supabase-js-2.120.0.umd.js?v=02a52620a2"></script>
-<script src="js/supabaseConfig.js?v=02a52620a2"></script>
-<script src="js/supabaseClient.js?v=02a52620a2"></script>
+<script src="js/version.js?v=7ec99930ab"></script>
+<script src="vendor/supabase-js-2.120.0.umd.js?v=7ec99930ab"></script>
+<script src="js/supabaseConfig.js?v=7ec99930ab"></script>
+<script src="js/supabaseClient.js?v=7ec99930ab"></script>
 
-<script src="js/utils.js?v=02a52620a2"></script>
-<script src="js/calculations.js?v=02a52620a2"></script>
+<script src="js/utils.js?v=7ec99930ab"></script>
+<script src="js/calculations.js?v=7ec99930ab"></script>
 
-<script src="js/charts.js?v=02a52620a2"></script>
-<script src="js/shell.js?v=02a52620a2"></script>
-<script src="js/auth.js?v=02a52620a2"></script>
-<script src="js/db.js?v=02a52620a2"></script>
-<script src="js/analytics.js?v=02a52620a2"></script>
-<script src="js/performance.js?v=02a52620a2"></script>
+<script src="js/charts.js?v=7ec99930ab"></script>
+<script src="js/shell.js?v=7ec99930ab"></script>
+<script src="js/auth.js?v=7ec99930ab"></script>
+<script src="js/db.js?v=7ec99930ab"></script>
+<script src="js/analytics.js?v=7ec99930ab"></script>
+<script src="js/capital-section.js?v=7ec99930ab"></script>
+<script src="js/performance.js?v=7ec99930ab"></script>
 </body>
 </html>
