@@ -8,7 +8,10 @@
    ============================================================ */
 
 const DataFreshness = (() => {
-  const LIMIT_DAYS = { "US Treasury yield": 4, "Benchmark": 10, "ETF prices": 4, "US inflation": 60, "Fund facts": 60 };
+  // CPI: the stored date is the 1st of the reference month and the figure is only
+  // published ~6 weeks after that month ends, so "age" normally reaches ~70 days
+  // right before the next release. 75 flags a genuinely missed release only.
+  const LIMIT_DAYS = { "US Treasury yield": 4, "Benchmark": 10, "ETF prices": 4, "US inflation": 75, "Fund facts": 60 };
   const TREASURY = [["3month", "3 months"], ["2year", "2 years"], ["5year", "5 years"], ["10year", "10 years"], ["30year", "30 years"]];
   const WANTED = ["ETF prices", "US inflation (CPI)"];
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
