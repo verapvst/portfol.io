@@ -26,9 +26,11 @@
   // Every request gets a deadline: a stalled connection or an overloaded
   // service now becomes an error the page can show, not an endless spinner.
   const REQUEST_TIMEOUT_MS = 20000;
+  const FUNCTION_TIMEOUT_MS = 120000; // edge functions (e.g. the broker sync) legitimately take longer
   const timedFetch = (input, init = {}) => {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(new Error("Request timed out")), REQUEST_TIMEOUT_MS);
+    const isFunction = String(input && input.url || input).includes("/functions/v1/");
+    const timer = setTimeout(() => ctrl.abort(new Error("Request timed out")), isFunction ? FUNCTION_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
     if (init.signal) {
       if (init.signal.aborted) ctrl.abort(init.signal.reason);
       else init.signal.addEventListener("abort", () => ctrl.abort(init.signal.reason), { once: true });

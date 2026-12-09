@@ -1957,7 +1957,9 @@ function init() {
   initWeeklyBenchmarkModal();
   renderBenchmarkTrackingCard().catch((err) => console.warn("Benchmark tracking card unavailable:", err));
 
+  if (window.BrokerSync) window.BrokerSync.refresh();
   onAuthChange(() => {
+    if (window.BrokerSync) window.BrokerSync.refresh();
     loadDbContext().then(renderGroups);
     renderBenchmarkTrackingCard().catch((err) => console.warn("Benchmark tracking card unavailable:", err));
   }, { initial: true });
