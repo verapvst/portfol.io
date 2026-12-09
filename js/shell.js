@@ -212,9 +212,6 @@ const NAV_CATEGORIES = [
     icon: "barChart3",
     items: [
       { label: "Simulator", href: "simulator.html" },
-      { label: "Risk", href: "coming-soon.html?feature=risk", badge: "soon" },
-      { label: "Benchmarks", href: "coming-soon.html?feature=benchmarks", badge: "soon" },
-      { label: "Market Data", href: "coming-soon.html?feature=market-data", badge: "soon" },
     ],
   },
 ];

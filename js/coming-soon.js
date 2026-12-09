@@ -17,26 +17,6 @@ function $(id) { return document.getElementById(id); }
     NAV_CATEGORIES (shell.js) - not a new icon choice made here, just
     reused so the nav item and its own landing page visually agree. */
 const FEATURES = {
-  risk: {
-    icon: "activity",
-    title: "Risk",
-    description: "Understand how much your portfolio's value could realistically swing - volatility, drawdown and other risk measures computed from your actual holdings' real price history, not a generic risk score. This feature is currently under development.",
-  },
-  benchmarks: {
-    icon: "barChart3",
-    title: "Benchmarks",
-    description: "Compare your portfolio's real performance against a chosen index - replaying your own contribution dates and amounts against the benchmark, not a naive since-inception comparison against its raw price. This feature is currently under development.",
-  },
-  "market-data": {
-    icon: "trendingUp",
-    title: "Market Data",
-    description: "Browse real daily prices, coverage and returns for every security you hold or research, sourced directly from market-data providers. This feature is currently under development.",
-  },
-  simulator: {
-    icon: "sparkles",
-    title: "Simulator",
-    description: "Model different contribution, withdrawal and market scenarios - including Monte Carlo simulations - to understand a range of possible future outcomes for your portfolio, not a single predicted number. This feature is currently under development.",
-  },
   settings: {
     icon: "settings",
     title: "Settings",
