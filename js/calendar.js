@@ -1,14 +1,11 @@
 /* ============================================================
    calendar.js - the Activity page ("what's been recorded, and what's
-   still due?"). Two plain views, no calendar grid:
-
-   1. Updates due - the monthly routine. Holding values are recorded
-      once a month (due by VALUES_DUE_DAY of the following month); the
-      BPI monthly report is due by BPI_REPORT_DUE_DAY. Anything missing
-      shows red with a button to fix it right there.
-   2. Recent activity - a newest-first feed of transactions, value
-      updates and costs, from calendar-events.js (a derived view, never
-      a second source of truth).
+   still due?"). One plain view, no calendar grid: Updates due - the
+   monthly routine. Holding values are recorded once a month (due by
+   VALUES_DUE_DAY of the following month); the BPI monthly report is due
+   by BPI_REPORT_DUE_DAY. Anything missing shows red with a button to fix
+   it right there. (The "Recent activity" feed was removed: it duplicated
+   the Transactions page.)
 
    Valuations are a TIME SERIES (every month matters). BPI reports are a
    SNAPSHOT of what each fund holds - only the most recent one is
@@ -22,31 +19,14 @@ const VALUES_DUE_DAY = 5;      // month M's values are due by the 5th of M+1
 const BPI_REPORT_DUE_DAY = 10; // the BPI monthly report is due by the 10th
 
 const MONTHS_SHOWN = 6;
-const FEED_PAGE = 15;
 
 let currentPortfolioId = null;
 let signedIn = false;
 let valuationRows = [];
 let heldSecurities = [];
-let allEvents = [];
 let bpiReportByFund = new Map(); // security_id -> latest report_date of its BPI monthly report
 let bpiChecked = false;
 let showAllMonths = false;
-let feedFilterKey = "all";
-let feedLimit = FEED_PAGE;
-
-const FEED_FILTERS = [
-  { key: "all", label: "All", types: null },
-  { key: "transactions", label: "Transactions", types: ["buy", "sell", "dividend", "deposit", "withdrawal", "split"] },
-  { key: "values", label: "Values", types: ["valuation"] },
-  { key: "costs", label: "Costs", types: ["fee", "cost-assumption"] },
-];
-
-const EVENT_TYPE_LABEL = {
-  buy: "Buy", sell: "Sell", dividend: "Dividend", split: "Split",
-  fee: "Fee", deposit: "Deposit", withdrawal: "Withdrawal",
-  valuation: "Value", "cost-assumption": "Cost",
-};
 
 /* ---------- Date helpers ---------- */
 
@@ -222,68 +202,6 @@ function renderDue() {
   if (toggle) toggle.addEventListener("click", () => { showAllMonths = !showAllMonths; renderDue(); });
 }
 
-/* ---------- Render: activity feed ---------- */
-
-function renderFeedFilters() {
-  const row = $("act-feed-pills");
-  row.innerHTML = FEED_FILTERS.map((f) =>
-    `<button class="filter-pill${f.key === feedFilterKey ? " active" : ""}" data-filter="${f.key}" type="button">${f.label}</button>`
-  ).join("");
-  row.querySelectorAll(".filter-pill").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      feedFilterKey = btn.dataset.filter;
-      feedLimit = FEED_PAGE;
-      renderFeedFilters();
-      renderFeed();
-    });
-  });
-}
-
-function eventAmountText(e) {
-  if (e.amount == null) return e.description || "";
-  return e.currency && e.currency !== "EUR" ? `${e.amount.toFixed(2)} ${e.currency}` : fmtEUR(e.amount);
-}
-
-/** "2.0145 shares @ €39.71" under a buy/sell - how many units that trade
-    moved and at what price per unit (amount / units). Only when the
-    transaction has units recorded. */
-function tradeDetailHTML(e) {
-  if ((e.eventType !== "buy" && e.eventType !== "sell") || !(e.quantity > 0)) return "";
-  const price = e.amount > 0 ? ` @ ${e.currency && e.currency !== "EUR" ? `${(e.amount / e.quantity).toFixed(2)} ${e.currency}` : fmtEUR(e.amount / e.quantity)}` : "";
-  const q = Number(e.quantity.toFixed(4));
-  return `<small class="act-fund-sub">${q} share${q === 1 ? "" : "s"}${price}</small>`;
-}
-
-function renderFeed() {
-  const filter = FEED_FILTERS.find((f) => f.key === feedFilterKey);
-  const events = allEvents
-    .filter((e) => !filter.types || filter.types.includes(e.eventType))
-    .sort((a, b) => b.date.localeCompare(a.date));
-
-  if (!events.length) { $("act-feed").innerHTML = `<p class="act-empty">Nothing recorded yet.</p>`; return; }
-
-  const shown = events.slice(0, feedLimit);
-  let lastMonth = "";
-  const html = shown.map((e) => {
-    const monthKey = e.date.slice(0, 7);
-    const heading = monthKey !== lastMonth
-      ? `<p class="act-feed-month">${longMonth(Number(monthKey.slice(0, 4)), Number(monthKey.slice(5, 7)) - 1)}</p>` : "";
-    lastMonth = monthKey;
-    return `${heading}
-      <div class="act-feed-row">
-        <span class="act-feed-date">${new Date(`${e.date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
-        <span class="act-feed-type type-${e.eventType}">${EVENT_TYPE_LABEL[e.eventType] || e.eventType}</span>
-        <span class="act-feed-name">${escapeHTML(e.securityName || e.accountName || e.title)}${tradeDetailHTML(e)}</span>
-        <span class="act-feed-amount">${escapeHTML(eventAmountText(e))}</span>
-      </div>`;
-  }).join("");
-
-  $("act-feed").innerHTML = html + (events.length > shown.length
-    ? `<button type="button" class="act-more" id="act-feed-more">Show more (${events.length - shown.length} older)</button>` : "");
-  const more = $("act-feed-more");
-  if (more) more.addEventListener("click", () => { feedLimit += FEED_PAGE; renderFeed(); });
-}
-
 /* ---------- Add-value modal ---------- */
 
 function initValueModal() {
@@ -432,8 +350,6 @@ function renderPublic(data) {
       </span>`).join("")}</div>
     <p class="act-empty">Each month, I record what every holding is worth and upload the BPI report. A red dot means a month hasn't been recorded yet.</p>`;
 
-  $("act-feed-pills").innerHTML = "";
-  $("act-feed").innerHTML = lockedHTML({ hint: "Transactions, value updates and costs, newest first." });
 }
 
 /* ---------- Page init ---------- */
@@ -455,17 +371,14 @@ async function loadActivityPage() {
 
   try {
     currentPortfolioId = await ensurePortfolio();
-    const [txnRes, valRes, costRes, data] = await Promise.all([
-      fetchAllRows(() => window.db.from("transactions").select("*, accounts(id, name), securities(id, name)").eq("portfolio_id", currentPortfolioId).eq("voided", false).order("date", { ascending: true }).order("id", { ascending: true })),
+    const [valRes, data] = await Promise.all([
       fetchAllRows(() => window.db.from("valuations").select("*, securities(id, name)").eq("portfolio_id", currentPortfolioId).order("date", { ascending: true }).order("created_at", { ascending: true }).order("id", { ascending: true })),
-      fetchAllRows(() => window.db.from("costs").select("*, securities(id, name), accounts(id, name)").eq("portfolio_id", currentPortfolioId).order("date", { ascending: true }).order("id", { ascending: true })),
       getPortfolioDataAuto(),
     ]);
 
     setCurrentPortfolioData(data);
     valuationRows = valRes;
     heldSecurities = data.portfolio.holdings.filter((h) => h.type !== "Cash").map((h) => ({ id: h.id, name: h.name }));
-    allEvents = buildCalendarEvents({ transactions: txnRes, valuations: valuationRows, costs: costRes });
 
     // Latest BPI report on file (a snapshot - only the newest matters).
     // Fails soft: if the table can't be read, the BPI row is just hidden.
@@ -480,8 +393,6 @@ async function loadActivityPage() {
     } catch (err) { /* optional signal */ }
 
     renderDue();
-    renderFeedFilters();
-    renderFeed();
   } catch (err) {
     const missingColumn = /nav_embedded/i.test(err.message || "");
     $("act-due-body").innerHTML = `<p class="costs-error">${

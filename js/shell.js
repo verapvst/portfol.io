@@ -185,10 +185,7 @@ const NAV_CATEGORIES = [
       // other top-level question in this app already gets its own page.
       { label: "Performance", href: "performance.html" },
       { label: "Capital", href: "capital.html" },
-      // Chronological layer connecting the pages above ("what happened,
-      // and when" - the other pages each answer a different, non-
-      // chronological question about the same underlying data). A
-      // DERIVED view (calendar-events.js), never a new source of truth.
+      // Monthly routine: what is due / recorded.
       { label: "Activity", href: "calendar.html" },
     ],
   },

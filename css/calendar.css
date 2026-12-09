@@ -5,8 +5,7 @@
    green = done, amber = due, coral/red = overdue.
    ============================================================ */
 
-#act-due-card,
-#act-feed-card { margin-bottom: var(--sp-6); }
+#act-due-card { margin-bottom: var(--sp-6); }
 
 .act-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-3); }
 
@@ -85,49 +84,9 @@
 .act-chip.is-done .act-chip-dot { background: var(--positive); }
 .act-chip.is-overdue .act-chip-dot { background: var(--negative); }
 
-/* ---------- Recent activity feed ---------- */
-.act-feed-month {
-  margin: var(--sp-5) 0 var(--sp-2);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.act-feed-month:first-child { margin-top: var(--sp-2); }
-.act-feed-row {
-  display: grid;
-  grid-template-columns: 52px 92px 1fr auto;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: 10px 0;
-  border-top: 1px solid var(--card-border);
-  font-size: 13.5px;
-}
-.act-feed-month + .act-feed-row { border-top: none; }
-.act-feed-date { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.act-feed-type {
-  justify-self: start;
-  font-size: 11px;
-  font-weight: 500;
-  padding: 3px 10px;
-  border-radius: var(--r-pill);
-  color: var(--muted);
-  background: color-mix(in oklab, var(--muted) 12%, transparent);
-}
-.act-feed-type.type-buy, .act-feed-type.type-deposit { color: var(--positive); background: color-mix(in oklab, var(--positive) 14%, transparent); }
-.act-feed-type.type-sell, .act-feed-type.type-withdrawal { color: var(--negative); background: color-mix(in oklab, var(--negative) 12%, transparent); }
-.act-feed-name { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.act-feed-amount { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-
 @media (max-width: 560px) {
   .act-item { flex-direction: column; gap: var(--sp-3); }
   .act-item-side { flex-direction: row; align-items: center; flex-wrap: wrap; }
-  .act-feed-row { grid-template-columns: 44px 1fr auto; row-gap: 2px; }
-  .act-feed-type { grid-column: 2; grid-row: 1; }
-  .act-feed-name { grid-column: 2; grid-row: 2; }
-  .act-feed-date { grid-row: 1 / span 2; }
-  .act-feed-amount { grid-column: 3; grid-row: 1 / span 2; }
 }
 
 /* ---------- Add-value modal ---------- */
