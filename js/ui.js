@@ -312,7 +312,7 @@ const EXPOSURE_GROUPINGS = {
   },
   currency: {
     label: "Currency", info: "exposure-currency",
-    hint: "The same exposure, by the currency of the countries it is invested in (hedging not modelled)",
+    hint: "The same exposure, by the currency it is really exposed to (hedged share classes count as EUR)",
     mapData: exposureCountryData,
     legend: (container, _mapEl, data) => renderCurrencyLegend(container, data),
   },

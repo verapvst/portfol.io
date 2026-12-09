@@ -201,17 +201,22 @@ const COUNTRY_TO_REGION = {
   "Finland": "Europe",
   "Ireland": "Europe",
   "Norway": "Europe",
+  "Chile": "Emerging Markets",
+  "Peru": "Emerging Markets",
+  "Colombia": "Emerging Markets",
 };
 
 /** Currency each country's economic exposure is denominated in - used to
-    turn the country look-through into a currency look-through (hedging is
-    not modelled). Euro-area members all map to EUR. */
+    turn the country look-through into a currency look-through (positions with
+    an explicit currency - hedged classes, gold - override it in the database).
+    Euro-area members all map to EUR. */
 const COUNTRY_CURRENCY = {
   "United States": "USD", "Canada": "CAD", "United Kingdom": "GBP", "Switzerland": "CHF",
   "Japan": "JPY", "Australia": "AUD", "Sweden": "SEK", "Norway": "NOK", "Denmark": "DKK",
   "Germany": "EUR", "France": "EUR", "Spain": "EUR", "Portugal": "EUR", "Italy": "EUR",
   "Netherlands": "EUR", "Belgium": "EUR", "Finland": "EUR", "Ireland": "EUR",
   "China": "CNY", "Taiwan": "TWD", "South Korea": "KRW", "India": "INR", "Brazil": "BRL", "Mexico": "MXN",
+  "Chile": "CLP", "Peru": "PEN", "Colombia": "COP",
 };
 
 /** ISO 3166 numeric codes for every country the exposure map can paint.
@@ -225,6 +230,7 @@ const COUNTRY_ISO = {
   "France": 250, "India": 356, "Australia": 36, "Netherlands": 528, "Sweden": 752,
   "Switzerland": 756, "Brazil": 76, "Italy": 380, "Mexico": 484,
   "Belgium": 56, "Denmark": 208, "Finland": 246, "Ireland": 372, "Norway": 578,
+  "Chile": 152, "Peru": 604, "Colombia": 170,
 };
 
 function regionForCountry(name) {

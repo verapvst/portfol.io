@@ -1809,6 +1809,25 @@ function scopedQuantMetrics({ perf, benchmarkHistory = [], riskFreeRates = [], t
   };
 }
 
+/**
+ * "The comeback": when the portfolio's cash-flow activity RESUMED after a long
+ * pause. Derived from the dated cash flows themselves (never a hard-coded
+ * date): the largest gap between two consecutive flow dates, if it is at
+ * least `minGapDays` long, and the date the activity picked up again.
+ * Returns {date, previousDate, gapDays} or null when there was no such pause.
+ * Dates only (no amounts), so it is safe to run on the public cash-flow list.
+ */
+function detectComebackDate(dates, minGapDays = 180) {
+  const sorted = [...new Set((dates || []).filter(Boolean))].sort();
+  if (sorted.length < 2) return null;
+  let best = null;
+  for (let i = 1; i < sorted.length; i++) {
+    const gapDays = Math.round((new Date(`${sorted[i]}T00:00:00Z`) - new Date(`${sorted[i - 1]}T00:00:00Z`)) / 86400000);
+    if (gapDays >= minGapDays && (!best || gapDays > best.gapDays)) best = { date: sorted[i], previousDate: sorted[i - 1], gapDays };
+  }
+  return best;
+}
+
 window.costBasisFromTransactions = costBasisFromTransactions;
 window.unrealisedPnL = unrealisedPnL;
 window.costDrag = costDrag;
@@ -1848,3 +1867,4 @@ window.weightsAsOf = weightsAsOf;
 window.computeCostEvolution = computeCostEvolution;
 window.computeHistoricalCashCosts = computeHistoricalCashCosts;
 window.computeAnnualCostBreakdown = computeAnnualCostBreakdown;
+window.detectComebackDate = detectComebackDate;

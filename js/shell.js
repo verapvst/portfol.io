@@ -621,8 +621,8 @@ const METRIC_DOCS = {
     source: "analytics.regions, aggregated from 02_Portfolio Workbook.xlsx's Detailed Portfolio (Exposure Region column).",
   },
   "exposure-currency": {
-    definition: "Which currencies the portfolio's money is economically exposed to: each country's weight in that country's currency. A world-equity ETF priced in EUR still shows its USD, JPY and GBP exposure here.",
-    calculation: "The Country tab's weights (invested, non-cash holdings), each assigned the currency of its country (euro-area countries -> EUR). Currency hedging is not modelled, so a hedged bond fund still shows its underlying currencies.",
+    definition: "Which currencies the portfolio's money is economically exposed to. A world-equity ETF priced in EUR still shows its USD, JPY and GBP exposure here - but a EUR-hedged share class or a euro bond fund counts as EUR, and gold and commodities as USD.",
+    calculation: "Each underlying position of a fund (invested, non-cash) either carries its own currency - EUR for EUR-hedged share classes and euro bond funds, USD for gold, commodities and USD paper - or, if it is unhedged, follows its countries: each country's weight in that country's currency (euro-area countries -> EUR). The classification of every position is stored with the fund's detailed portfolio.",
     source: "analytics.currency, derived from analytics.countries (public_portfolio_geography()).",
   },
   "cost-basis": {
@@ -1195,16 +1195,25 @@ function countryDrill(isoCode, data) {
 
 function currencyDrill(code, data) {
   const cur = data.analytics.currency.find((c) => c.code === code);
-  // Currency is a look-through now: each country's weight in that country's
-  // currency (hedging not modelled). The contributing securities are the
-  // per-security country rows whose country uses this currency.
-  const countries = data.analytics.countries.filter((c) => window.COUNTRY_CURRENCY[c.name] === code);
+  // Each position either carries its own currency (EUR-hedged share classes,
+  // euro bond funds, gold/commodities in USD) or is a look-through of its
+  // countries. currencyRows holds both, already resolved to one currency.
+  const rows = (data.analytics.currencyRows || []).filter((r) => r.currency === code);
+  const byCountry = new Map();
+  let fixedWeight = 0;
+  for (const r of rows) {
+    byCountry.set(r.country, (byCountry.get(r.country) || 0) + r.weight);
+    if (r.hedgedOrFixed) fixedWeight += r.weight;
+  }
+  const countries = [...byCountry.entries()].sort((a, b) => b[1] - a[1]);
+  const detailRows = new Map((data.analytics.geographyDetail || []).map((r, i) => [i, r]));
+  const matchFn = (r) => (r.currency || window.COUNTRY_CURRENCY[r.country] || "Other") === code;
   return {
     icon: "wallet", title: `${code} Exposure`, subtitle: cur ? `${cur.weight.toFixed(2)}% of invested portfolio` : "",
     bodyHTML: `
-      ${countries.length ? `<div class="drawer-rows">${countries.map((c) => rowHTML(c.name, `${c.weight.toFixed(1)}%`)).join("")}</div>` : ""}
-      ${geographyContributorsHTML(data, (r) => window.COUNTRY_CURRENCY[r.country] === code)}
-      <p class="drawer-hint">Currency is the currency of the countries the money is invested in, not the currency a fund is priced in. Currency hedging isn't modelled.</p>`,
+      ${countries.length ? `<div class="drawer-rows">${countries.map(([name, w]) => rowHTML(name, `${w.toFixed(1)}%`)).join("")}</div>` : ""}
+      ${detailRows.size || !currentUser() ? geographyContributorsHTML(data, matchFn) : ""}
+      <p class="drawer-hint">Currency is what the money is really exposed to: a hedged share class or a euro bond fund counts as EUR${code === "EUR" && fixedWeight > 0.005 ? ` (${fixedWeight.toFixed(1)}% of the portfolio is EUR this way)` : ""}, gold and commodities as USD; everything else follows the currency of the countries it is invested in, not the currency the fund is priced in.</p>`,
   };
 }
 

@@ -33,17 +33,39 @@ const SCOPED_RANGE_DAYS = { "1W": 7, "1M": 30, "3M": 91, "6M": 182, "1Y": 365 };
 const SCOPED_RANGES = ["1W", "1M", "3M", "6M", "YTD", "1Y", "Since Inception"];
 let currentScopedRange = "Since Inception";
 
+/* "Comeback": the portfolio sat idle for years and activity resumed on a
+   known date (calculations.js:detectComebackDate(), derived from the dated
+   cash flows). The pill is only offered when such a pause exists, and it is
+   placed right before "Since Inception" - the same cash-flow-neutral index,
+   just started at the day things picked up again. */
+const COMEBACK_RANGE = "Comeback";
+let currentComeback = null; // {date, previousDate, gapDays} | null
+
+function rangesFor(data) {
+  currentComeback = data?.history?.comeback || null;
+  const list = [...SCOPED_RANGES];
+  if (currentComeback) list.splice(list.length - 1, 0, COMEBACK_RANGE);
+  if (!list.includes(currentScopedRange)) currentScopedRange = "Since Inception";
+  return list;
+}
+
 function windowStartFor(range, asOfDate) {
   if (range === "Since Inception" || !asOfDate) return null;
+  if (range === COMEBACK_RANGE) return currentComeback ? currentComeback.date : null;
   if (range === "YTD") return `${new Date(asOfDate).getFullYear()}-01-01`;
   return shiftDateBy(asOfDate, -SCOPED_RANGE_DAYS[range]);
+}
+
+/** "4 Aug 2026" - for notes. */
+function fmtLongDate(d) {
+  return new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** Real value at/after windowStart (or the whole series when
     windowStart is null) - a windowed slice shorter than 2 points is
     "insufficient history for this period", never a fabricated 0%, same
     honesty rule this app applies everywhere else. */
-function windowedReturnFromDailySeries(dailySeries, windowStart) {
+function windowedReturnFromDailySeries(dailySeries, windowStart, { anchorBefore = false } = {}) {
   if (!dailySeries || dailySeries.length < 2) return null;
   // Only REAL observations count. The daily series interpolates every day
   // between two real valuation dates, so a "1W" or "1M" return read off
@@ -55,8 +77,10 @@ function windowedReturnFromDailySeries(dailySeries, windowStart) {
   // Year-to-date is anchored on the last real observation on/before Jan 1
   // (the year-end value), not the first one after it - otherwise January's
   // move is dropped and this tile disagrees with the same year in Annual
-  // Returns. Rolling windows (3M, 6M, 1Y) start at their first real point.
-  if (windowStart && windowStart.endsWith("-01-01")) {
+  // Returns. The comeback window is anchored the same way: on the last real
+  // value before activity resumed, so the first move after it is counted.
+  // Rolling windows (3M, 6M, 1Y) start at their first real point.
+  if (windowStart && (anchorBefore || windowStart.endsWith("-01-01"))) {
     const anchor = [...allReal].reverse().find((p) => p.date <= windowStart);
     if (anchor) real = [anchor, ...real.filter((p) => p.date > anchor.date)];
   }
@@ -163,12 +187,14 @@ function renderStats(data, scopeType, scopeId) {
   const asOfDate = bundle?.dailySeries?.length ? bundle.dailySeries[bundle.dailySeries.length - 1].date : null;
   const windowed = isSinceInception
     ? null
-    : windowedReturnFromDailySeries(bundle?.dailySeries, windowStartFor(currentScopedRange, asOfDate));
+    : windowedReturnFromDailySeries(bundle?.dailySeries, windowStartFor(currentScopedRange, asOfDate), { anchorBefore: currentScopedRange === COMEBACK_RANGE });
   const windowedPct = isSinceInception ? bundle?.totalReturnPct : windowed?.pct;
   const totalReturnAvailable = isSinceInception ? !!bundle?.totalReturnAvailable : windowed != null;
   const totalReturnValue = totalReturnAvailable ? fmtPct(windowedPct) : "Insufficient history";
   const totalReturnNote = totalReturnAvailable
-    ? (isSinceInception ? `since ${bundle.firstDate}` : `${windowed.from} to ${windowed.to}`)
+    ? (isSinceInception ? `since ${bundle.firstDate}`
+      : currentScopedRange === COMEBACK_RANGE ? `since the comeback on ${fmtLongDate(currentComeback.date)} · last value before: ${windowed.from}`
+      : `${windowed.from} to ${windowed.to}`)
     : "fewer than two recorded valuations in this period";
 
   if (scopeType === "portfolio") {
@@ -602,8 +628,9 @@ function renderScopeSelector(data) {
    ---------- */
 function renderScopedRangeSelector(data) {
   const row = $("perf-scoped-range-row");
-  row.innerHTML = SCOPED_RANGES.map((r) =>
-    `<button class="filter-pill${r === currentScopedRange ? " active" : ""}" data-range="${r}" type="button">${r}</button>`
+  const ranges = rangesFor(data);
+  row.innerHTML = ranges.map((r) =>
+    `<button class="filter-pill${r === currentScopedRange ? " active" : ""}" data-range="${r}" type="button"${r === COMEBACK_RANGE ? ` title="Activity resumed on ${fmtLongDate(currentComeback.date)}, after ${Math.round(currentComeback.gapDays / 365)} years without new contributions"` : ""}>${r === COMEBACK_RANGE ? "Comeback" : r}</button>`
   ).join("");
   row.querySelectorAll(".filter-pill").forEach((btn) => {
     btn.addEventListener("click", () => {

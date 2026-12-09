@@ -225,14 +225,21 @@ function geographyFromRows(rows) {
     .map((c) => ({ ...c, weight: round2(c.weight), proxy: round2(c.proxy) }))
     .sort((a, b) => b.weight - a.weight);
 
-  // Currency look-through: each country's weight in that country's currency.
+  // Currency: a row that carries its own currency (an EUR-hedged share class, a
+  // euro bond fund, gold / commodities in USD ...) keeps it; every other row
+  // is a look-through - its weight in the currency of its country.
   const byCurrency = new Map();
-  for (const c of countries) {
-    const code = window.COUNTRY_CURRENCY[c.name] || "Other";
-    byCurrency.set(code, (byCurrency.get(code) || 0) + c.weight);
+  const currencyRows = [];
+  for (const r of rows) {
+    const w = Number(r.weight_pct) || 0;
+    if (w <= 0) continue;
+    const code = r.currency || window.COUNTRY_CURRENCY[r.country] || "Other";
+    byCurrency.set(code, (byCurrency.get(code) || 0) + w);
+    currencyRows.push({ country: r.country, currency: code, hedgedOrFixed: !!r.currency, weight: w });
   }
   return {
     countries,
+    currencyRows,
     regions: [...byRegion.entries()]
       .map(([name, weight]) => ({ name, weight: round2(weight), tone: GEO_REGION_TONE[name] || "grey" }))
       .sort((a, b) => b.weight - a.weight),
@@ -916,7 +923,7 @@ async function getPortfolioDataLive() {
     // Journey timeline (computePublicMilestones, below) is a signed-out-
     // only feature. Present as [] rather than omitted so every `history`
     // shape across this file/repository.js is the same shape to read.
-    history: { valueSeries, performanceSeries: portfolioPerformance.dailySeries, inceptionDate, benchmarks, marketData, milestones: [] },
+    history: { valueSeries, performanceSeries: portfolioPerformance.dailySeries, inceptionDate, benchmarks, marketData, milestones: [], comeback: detectComebackDate(transactionsRaw.map((t) => t.date)) },
     analytics: {
       assetClassAllocation,
       productAllocation,
@@ -926,10 +933,12 @@ async function getPortfolioDataLive() {
       notCountrySpecificWeight: geo.notCountrySpecificWeight,
       proxyWeight: geo.proxyWeight,
       geographyDetail,
-      // Look-through by country of exposure (hedging not modelled). Falls
-      // back to the old account-currency split only if the geography RPC
-      // is unavailable.
+      // Look-through by country of exposure, except positions with an explicit
+      // currency (EUR-hedged share classes, euro bond funds, gold in USD).
+      // Falls back to the old account-currency split only if the geography
+      // RPC is unavailable.
       currency: geo.currency.length ? geo.currency : currency,
+      currencyRows: geo.currencyRows || [],
       health,
       // currentCost/costEvolution/historicalCashCosts:
       // calculations.js's Costs Engine - see that section's own header
@@ -1120,7 +1129,7 @@ async function getPortfolioDataPublic() {
 
   return {
     portfolio: { holdings: [], allHoldings: [], accounts: [], cash: null, transactions: [] },
-    history: { valueSeries, performanceSeries, inceptionDate, benchmarks, marketData: {}, milestones },
+    history: { valueSeries, performanceSeries, inceptionDate, benchmarks, marketData: {}, milestones, comeback: detectComebackDate(flows.map((f) => f.date)) },
     analytics: {
       assetClassAllocation,
       productAllocation: [],
@@ -1137,6 +1146,7 @@ async function getPortfolioDataPublic() {
       // which account holds what, so unlike the old account-currency split
       // it reveals nothing about the account split and can be public.
       currency: geo.currency,
+      currencyRows: geo.currencyRows || [],
       health,
       // Costs are never computed for the signed-out/public path - a
       // security-level % rate isn't privacy-sensitive on its own, but
@@ -1184,7 +1194,7 @@ async function getPortfolioDataPublic() {
 function getPortfolioDataPublicUnavailable(loadError) {
   return {
     portfolio: { holdings: [], allHoldings: [], accounts: [], cash: null, transactions: [] },
-    history: { valueSeries: [], inceptionDate: null, benchmarks: null, marketData: {}, milestones: [] },
+    history: { valueSeries: [], inceptionDate: null, benchmarks: null, marketData: {}, milestones: [], comeback: null },
     analytics: {
       assetClassAllocation: [], productAllocation: [], accountAllocation: [],
       regions: [], countries: [], notCountrySpecificWeight: 100, currency: [],

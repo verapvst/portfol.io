@@ -23,6 +23,17 @@ function fmtNumPlain(v, digits = 2) {
   return v == null ? "—" : Number(v).toLocaleString("en-IE", { maximumFractionDigits: digits });
 }
 
+/** "4 of 7" with the 7 steps drawn - the factsheet's summary risk indicator. */
+function riskScaleHTML(n) {
+  if (n == null) return "—";
+  const dots = Array.from({ length: 7 }, (_, i) => `<span class="pd-risk-dot${i < n ? " on" : ""}"></span>`).join("");
+  return `<span class="pd-risk" title="Summary risk indicator ${n} of 7 (1 = lowest)">${dots}<span class="pd-risk-num">${n} / 7</span></span>`;
+}
+
+function escHTML(v) {
+  return String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
 function starsHTML(stars) {
   if (stars == null) return "—";
   return `<span class="product-stars" title="${stars} / 5">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</span>`;
@@ -205,12 +216,26 @@ function headerHTML(p, held) {
         <div class="pd-fact"><span class="pd-fact-label">AUM</span><span class="pd-fact-value">${p.aum_eur_millions != null ? `€${fmtNumPlain(p.aum_eur_millions, 1)}M` : "—"}</span></div>
         <div class="pd-fact"><span class="pd-fact-label">Rating</span><span class="pd-fact-value">${starsHTML(p.star_rating)}</span></div>
         <div class="pd-fact"><span class="pd-fact-label">SFDR</span><span class="pd-fact-value">${p.sfdr_article || "Not disclosed"}</span></div>
+        ${p.risk_class != null ? `<div class="pd-fact"><span class="pd-fact-label">Risk</span><span class="pd-fact-value">${riskScaleHTML(p.risk_class)}</span></div>` : ""}
+        ${p.min_subscription_eur != null ? `<div class="pd-fact"><span class="pd-fact-label">Minimum</span><span class="pd-fact-value">€${fmtNumPlain(p.min_subscription_eur, 0)}${p.min_additional_eur != null ? ` · then €${fmtNumPlain(p.min_additional_eur, 0)}` : ""}</span></div>` : ""}
+        ${p.subscription_settlement_days != null || p.redemption_settlement_days != null ? `<div class="pd-fact"><span class="pd-fact-label">Settlement</span><span class="pd-fact-value">Buy D+${p.subscription_settlement_days ?? "?"} · Sell D+${p.redemption_settlement_days ?? "?"}</span></div>` : ""}
       </div>
       ${lastUpdatedHTML(p.updated_at, { label: "updated" })}
     </section>`;
 }
 
-function costsHTML(p) {
+/** What the direct fees cost on THIS position, in euros a year - only for the
+    signed-in owner of a held position (never derived for visitors). */
+function costInEuroHTML(p, holding) {
+  if (!holding || !isOwnerMode() || !(holding.value > 0)) return "";
+  const direct = (Number(p.management_fee_pct) || 0) + (Number(p.depositary_fee_pct) || 0);
+  const rate = p.ter_pct != null ? Number(p.ter_pct) : direct;
+  if (!rate) return "";
+  const perYear = holding.value * rate / 100;
+  return `<p class="pd-cost-euro">On your position of ${formatMoney(holding.value)}, ${p.ter_pct != null ? "the TER" : "the direct fees"} (${fmtPctPlain(rate, 3)}) come to about <b>${fmtEUR(perYear)} a year</b> (${fmtEUR(perYear / 12)} a month) - already taken out of the fund's price, never billed separately.</p>`;
+}
+
+function costsHTML(p, holding) {
   return `
     <section class="card glass interactive" id="pd-costs-card">
       <div class="card-header">
@@ -219,13 +244,16 @@ function costsHTML(p) {
         </div>
       </div>
       <div class="pd-stat-row">
-        <div class="pd-stat"><span class="pd-stat-label">TER</span><span class="pd-stat-value">${fmtPctPlain(p.ter_pct)}</span></div>
+        <div class="pd-stat"><span class="pd-stat-label">TER (all-in)</span><span class="pd-stat-value">${p.ter_pct != null ? fmtPctPlain(p.ter_pct) : "Not on factsheet"}</span></div>
         <div class="pd-stat"><span class="pd-stat-label">Management Fee</span><span class="pd-stat-value">${fmtPctPlain(p.management_fee_pct)}</span></div>
         <div class="pd-stat"><span class="pd-stat-label">Depositary Fee</span><span class="pd-stat-value">${fmtPctPlain(p.depositary_fee_pct)}</span></div>
         <div class="pd-stat"><span class="pd-stat-label">Subscription Fee</span><span class="pd-stat-value">${fmtPctPlain(p.subscription_fee_pct)}</span></div>
         <div class="pd-stat"><span class="pd-stat-label">Redemption Fee</span><span class="pd-stat-value">${fmtPctPlain(p.redemption_fee_pct)}</span></div>
       </div>
       ${lastUpdatedHTML(p.costs_as_of)}
+      ${p.cost_notes ? `<p class="pd-cost-note">${escHTML(p.cost_notes)}</p>` : ""}
+      ${p.early_exit_fee_note ? `<p class="pd-cost-note"><b>Early exit:</b> ${escHTML(p.early_exit_fee_note)}</p>` : ""}
+      ${costInEuroHTML(p, holding)}
 
       <div class="pd-cost-drag">
         <div class="pd-cost-drag-header">
@@ -261,6 +289,7 @@ function performanceHTML(p) {
         <div class="card-header-title" data-info="security-legacy-performance" tabindex="0" role="button" aria-label="About this metric"><h2 class="section-title">Performance &amp; Risk</h2></div>
       </div>
       <div class="pd-stat-row">
+        ${p.return_ytd_pct != null ? `<div class="pd-stat"><span class="pd-stat-label">Year to date</span><span class="pd-stat-value">${fmtPctPlain(p.return_ytd_pct)}</span></div>` : ""}
         <div class="pd-stat"><span class="pd-stat-label">1Y Return</span><span class="pd-stat-value">${fmtPctPlain(p.return_1y_pct)}</span></div>
         <div class="pd-stat"><span class="pd-stat-label">3Y Return (ann.)</span><span class="pd-stat-value">${fmtPctPlain(p.return_3y_pct)}</span></div>
         <div class="pd-stat"><span class="pd-stat-label">5Y Return (ann.)</span><span class="pd-stat-value">${fmtPctPlain(p.return_5y_pct)}</span></div>
@@ -433,12 +462,17 @@ function initAllHoldingsToggle(holdings) {
   btn.addEventListener("click", () => {
     const expanded = btn.getAttribute("aria-expanded") === "true";
     if (!expanded && !rendered) {
-      list.innerHTML = holdings.map((h, i) => `
+      list.innerHTML = holdings.map((h, i) => {
+        const tags = h.asset_class
+          ? `<span class="pd-holding-tags"><span class="pd-tag pd-tag-${(ASSET_CLASS_TONE[h.asset_class] || "grey")}">${escHTML(h.sub_class || h.asset_class)}</span><span class="pd-tag">${escHTML(h.country || "Unknown")}</span><span class="pd-tag">${escHTML(exposureCurrencyOf(h))}</span></span>`
+          : "";
+        return `
         <div class="pd-holding-row">
           <span class="pd-holding-rank">${i + 1}</span>
-          <span class="pd-holding-name">${h.name}</span>
+          <span class="pd-holding-name">${escHTML(h.name)}${tags}</span>
           <span class="pd-holding-weight">${h.weight_pct != null ? fmtPctPlain(h.weight_pct, 2) : "—"}</span>
-        </div>`).join("");
+        </div>`;
+      }).join("");
       rendered = true;
     }
     btn.setAttribute("aria-expanded", String(!expanded));
@@ -447,25 +481,92 @@ function initAllHoldingsToggle(holdings) {
   });
 }
 
+/* ---------- Bottom-up composition (from the classified holdings) ----------
+   For a fund of funds the factsheet gives four coarse buckets; the full
+   holdings list (security_details.all_holdings, classified position by
+   position - js/importer/geoClassifier.js) lets this card show what is
+   actually inside: asset class with its sub-classes, where it is invested,
+   and which currency it is really exposed to. Shown only when the holdings
+   carry a classification; older imports fall back to the factsheet bars. */
+const ASSET_CLASS_ORDER = ["Equities", "Bonds", "Alternatives", "Cash", "Unclassified"];
+const ASSET_CLASS_TONE = { Equities: "blue", Bonds: "green", Alternatives: "purple", Cash: "amber", Unclassified: "grey" };
+const CCY_TONE = { EUR: "coral", USD: "blue", JPY: "pink", GBP: "green", CHF: "purple" };
+
+function classifiedHoldings(holdings) {
+  return (holdings || []).filter((h) => h.asset_class && Number(h.weight_pct) > 0);
+}
+
+/** Currency a position is exposed to: its explicit one (hedged class, euro
+    bond fund, gold ...), else the currency of its country, else "Mixed". */
+function exposureCurrencyOf(h) {
+  if (h.currency_exposure) return h.currency_exposure;
+  return (window.COUNTRY_CURRENCY && window.COUNTRY_CURRENCY[h.country]) || "Mixed (unhedged, several)";
+}
+
+function sumBy(rows, keyFn) {
+  const m = new Map();
+  for (const h of rows) m.set(keyFn(h), (m.get(keyFn(h)) || 0) + Number(h.weight_pct));
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+function bottomUpHTML(holdings, asOf) {
+  const rows = classifiedHoldings(holdings);
+  if (!rows.length) return "";
+  const total = rows.reduce((t, h) => t + Number(h.weight_pct), 0) || 100;
+  const pct = (v) => (v / total) * 100;
+
+  const byClass = new Map(sumBy(rows, (h) => h.asset_class));
+  const classBlocks = ASSET_CLASS_ORDER.filter((c) => byClass.has(c)).map((c) => {
+    const subs = sumBy(rows.filter((h) => h.asset_class === c), (h) => h.sub_class || "Other")
+      .map(([name, w]) => `<span class="pd-subclass">${escHTML(name)} <b>${pct(w).toFixed(1)}%</b></span>`).join("");
+    return `${allocBarHTML(c, pct(byClass.get(c)), ASSET_CLASS_TONE[c])}<div class="pd-subclass-list">${subs}</div>`;
+  }).join("");
+
+  const geo = sumBy(rows, (h) => h.country || "Unknown");
+  const geoTop = geo.slice(0, 8);
+  const geoRest = geo.slice(8).reduce((t, [, w]) => t + w, 0);
+  const geoBars = geoTop.map(([name, w], i) => allocBarHTML(name, pct(w), ["orange", "blue", "coral", "amber", "purple", "green", "pink", "grey"][i % 8])).join("")
+    + (geoRest > 0.05 ? allocBarHTML("Other", pct(geoRest), "grey") : "");
+
+  const ccy = sumBy(rows, exposureCurrencyOf);
+  const ccyBars = ccy.map(([name, w]) => allocBarHTML(name, pct(w), CCY_TONE[name] || "grey")).join("");
+
+  return `
+    <p class="pd-subsection-label">Asset Mix <span class="pd-source-tag">from the holdings, position by position</span></p>
+    ${classBlocks}
+    <p class="pd-subsection-label pd-subsection-label-spaced">Where it is invested <span class="pd-source-tag">as each position is classified</span></p>
+    ${geoBars}
+    <p class="pd-stat-caption">"World", "Euro Area", "Europe", "Emerging Markets" are regions, not countries - the portfolio view spreads them over countries with a documented estimate.</p>
+    <p class="pd-subsection-label pd-subsection-label-spaced">Currency exposure <span class="pd-source-tag">hedged share classes count as EUR</span></p>
+    ${ccyBars}
+    ${lastUpdatedHTML(asOf)}`;
+}
+
 function allocationHTML(p) {
+  const bottomUp = bottomUpHTML(p.all_holdings, p.all_holdings_as_of);
+  const factsheetMix = `
+      <p class="pd-subsection-label">${bottomUp ? "Asset Mix <span class=\"pd-source-tag\">as reported on the factsheet</span>" : "Asset Mix"}</p>
+      ${allocBarHTML("Stocks", p.alloc_stocks_pct, "blue")}
+      ${allocBarHTML("Bonds", p.alloc_bonds_pct, "green")}
+      ${allocBarHTML("Other", p.alloc_other_pct, "purple")}
+      ${p.alloc_cash_pct != null ? allocBarHTML("Cash", p.alloc_cash_pct, "amber") : ""}`;
+  const legacyGeo = (p.exposure_us_pct != null || p.exposure_eu_pct != null || p.exposure_em_pct != null) ? `
+      <p class="pd-subsection-label pd-subsection-label-spaced">Geographic Exposure</p>
+      ${allocBarHTML("United States", p.exposure_us_pct, "amber")}
+      ${allocBarHTML("Europe", p.exposure_eu_pct, "orange")}
+      ${allocBarHTML("Emerging Markets", p.exposure_em_pct, "coral")}` : "";
   return `
     <section class="card glass interactive" id="pd-allocation-card">
       <div class="card-header">
         <div class="card-header-title" data-info="current-portfolio-composition" tabindex="0" role="button" aria-label="About this metric"><h2 class="section-title">Current Portfolio Composition</h2></div>
       </div>
-      <p class="pd-subsection-label">Asset Mix</p>
-      ${allocBarHTML("Stocks", p.alloc_stocks_pct, "blue")}
-      ${allocBarHTML("Bonds", p.alloc_bonds_pct, "green")}
-      ${allocBarHTML("Other", p.alloc_other_pct, "purple")}
-      <p class="pd-subsection-label pd-subsection-label-spaced">Geographic Exposure</p>
-      ${allocBarHTML("United States", p.exposure_us_pct, "amber")}
-      ${allocBarHTML("Europe", p.exposure_eu_pct, "orange")}
-      ${allocBarHTML("Emerging Markets", p.exposure_em_pct, "coral")}
+      ${factsheetMix}
+      ${lastUpdatedHTML(p.allocation_as_of)}
+      ${bottomUp ? `<div class="pd-bottom-up">${bottomUp}</div>` : legacyGeo}
       <div class="pd-stat-row pd-stat-row-spaced">
         <div class="pd-stat"><span class="pd-stat-label">Holdings</span><span class="pd-stat-value">${p.holdings_count != null ? p.holdings_count.toLocaleString("en-IE") : "—"}</span></div>
         <div class="pd-stat"><span class="pd-stat-label">Top 10 Concentration</span><span class="pd-stat-value">${p.concentration_top10 != null ? fmtPctPlain(p.concentration_top10 * 100, 1) : "—"}</span></div>
       </div>
-      ${lastUpdatedHTML(p.allocation_as_of)}
       ${topHoldingsHTML(p.top_holdings, p.composition_as_of)}
       ${allHoldingsSectionHTML(p.all_holdings, p.all_holdings_as_of)}
     </section>`;
@@ -505,11 +606,13 @@ const HORIZONS = [5, 10, 20, 30];
 let currentHorizon = 20;
 
 function renderCostDrag(p) {
-  const drag = costDrag(p.assumed_gross_return_pct, p.ter_pct, currentHorizon);
+  const annualCost = p.ter_pct != null ? p.ter_pct
+    : (p.management_fee_pct != null && p.depositary_fee_pct != null ? Number(p.management_fee_pct) + Number(p.depositary_fee_pct) : null);
+  const drag = costDrag(p.assumed_gross_return_pct, annualCost, currentHorizon);
   $("pd-cost-drag-value").textContent = drag == null ? "—" : `${drag.toFixed(1)}%`;
   $("pd-cost-drag-hint").textContent = drag == null
     ? "Not enough data to estimate this (missing TER or assumed gross return)."
-    : `Over ${currentHorizon} years, assuming a ${fmtPctPlain(p.assumed_gross_return_pct, 1)} annual gross return, this product's ${fmtPctPlain(p.ter_pct, 2)} TER erodes roughly ${drag.toFixed(1)}% of what the investment would otherwise be worth.`;
+    : `Over ${currentHorizon} years, assuming a ${fmtPctPlain(p.assumed_gross_return_pct, 1)} annual gross return, this product's ${fmtPctPlain(annualCost, 2)} ${p.ter_pct != null ? "TER" : "direct fees (management + depositary; underlying fund fees would add to this)"} erodes roughly ${drag.toFixed(1)}% of what the investment would otherwise be worth.`;
 }
 
 function initHorizonPills(p) {
@@ -534,7 +637,7 @@ function renderProduct(p, holding, marketAnalytics) {
     ${scorecardHTML(p)}
     <div class="pd-two-col">
       <div class="pd-col">
-        ${costsHTML(p)}
+        ${costsHTML(p, holding)}
         ${performanceHTML(p)}
         ${marketPerformanceHTML(p.securities, marketAnalytics)}
       </div>

@@ -181,11 +181,11 @@ async function handleFiles(fileList) {
 // stays untouched per the original migration's "do not redesign the
 // parser" instruction. geoClassifier.js is the actual classification
 // logic; this is just where its output gets merged into the row shape.
-const FUND_HOLDINGS_WITH_GEO_HEADERS = [...BPIConsolidate.TABLE_HEADERS.fundHoldings, "Exposure Country", "Exposure Region"];
+const FUND_HOLDINGS_WITH_GEO_HEADERS = [...BPIConsolidate.TABLE_HEADERS.fundHoldings, "Exposure Country", "Exposure Region", "Asset Class", "Sub-class", "Currency Exposure"];
 
 function classifyGroupHoldings(tables) {
   const { classified, unclassified } = BPIGeoClassifier.classifyHoldings(tables.fundHoldings);
-  const rows = classified.map((c) => [...c.row, c.country, c.region]);
+  const rows = classified.map((c) => [...c.row, c.country, c.region, c.assetClass, c.subClass, c.currency]);
   return { rows, classified, unclassified };
 }
 
@@ -671,8 +671,15 @@ async function loadCostsToDatabase(groupKey) {
     // this without ever having a Ficha Mensal loaded at all.
     if (hr && hr.holdings.length) {
       const hrDate = (hr.fund.as_of_date && hr.fund.as_of_date.value) || date;
+      // Each position carries its classification (asset class, geography,
+      // currency exposure) so the product page can show the fund's own mix.
+      const classifiedByName = new Map(((state.groupGeo.get(groupKey) || {}).classified || []).map((c) => [c.name, c]));
+      const enrichedHoldings = hr.holdings.map((h) => {
+        const c = classifiedByName.get(h.name);
+        return c ? { ...h, asset_class: c.assetClass, sub_class: c.subClass, country: c.country, region: c.region, currency_exposure: c.currency } : h;
+      });
       const { error } = await window.db.from("security_details").upsert(
-        { security_id: securityId, all_holdings: hr.holdings, all_holdings_as_of: hrDate, source: sourceLabel },
+        { security_id: securityId, all_holdings: enrichedHoldings, all_holdings_as_of: hrDate, source: sourceLabel },
         { onConflict: "security_id" }
       );
       if (error) throw error;
@@ -715,6 +722,9 @@ async function loadCostsToDatabase(groupKey) {
         weight_pct: weightOf(r),
         exposure_country: r[10] || null,
         exposure_region: r[11] || null,
+        asset_class: r[12] || null,
+        sub_class: r[13] || null,
+        currency_exposure: r[14] || null,
         source: sourceLabel,
       }));
       if (snapshotRows.length) {

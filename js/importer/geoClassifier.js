@@ -221,7 +221,180 @@ const GOVERNMENT_BOND_RULES = [
   { test: /US TREASURY|TREASURY N\/B/, country: "United States", region: "North America" },
   { test: /SPAIN LETRAS|LETRAS DEL TESORO/, country: "Spain", region: "Europe" },
   { test: /EUROPEAN UNION|EUROPEAN INVESTMENT BANK/, country: "Europe", region: "Europe" },
+  { test: /NETHERLANDS GOVERNMENT/, country: "Netherlands", region: "Europe" },
 ];
+
+
+/* ------------------------------------------------------------------
+   Instrument dictionary (2026-10): asset class, sub-class, geography AND
+   currency exposure for every position the two BPI fund-of-funds held on
+   the 31 Oct 2026 Carteira Detalhada. Keyed by the exact name BPI prints.
+   Row = [assetClass, subClass, country/label, region, currencyExposure].
+
+   assetClass mirrors the app's four classes (and BPI's own factsheet
+   split, which the reconciliation in migration 0043 checks):
+     Equities | Bonds | Alternatives | Cash   ("Unclassified" if unknown).
+   country is a real country, or a region label that the database spreads
+   by a documented proxy (World, Global, Europe, "Euro Area", Emerging Markets,
+   Asia, "Asia ex Japan", "Latin America", Iberia).
+   currencyExposure is the currency the holding is really exposed to when
+   that is NOT just the look-through of its countries: "EUR" for euro bond
+   funds and for EUR-HEDGED share classes (the hedge removes the foreign
+   currency), "USD" for gold / commodities / USD-denominated paper. null =
+   unhedged, so the currency follows the country look-through.
+   A name that is not here falls through to inferInstrument() (name rules).
+   ------------------------------------------------------------------ */
+const INSTRUMENT_DICTIONARY = {
+  // ---- direct bonds
+  "BANCO COMERC PORTUGUES 8.75% 05.03.33 CALL": ["Bonds", "Corporate bonds", "Portugal", "Europe", "EUR"],
+  "CRL CREDITO AGRICOLA MUT 3.625% 29.01.30 CALL": ["Bonds", "Corporate bonds", "Portugal", "Europe", "EUR"],
+  "BUNDESREPUB. DEUTSCHLAND 2.5% 15.02.35": ["Bonds", "Government bonds", "Germany", "Europe", "EUR"],
+  "BUNDESREPUB. DEUTSCHLAND 2.6% 15.05.41": ["Bonds", "Government bonds", "Germany", "Europe", "EUR"],
+  "DEUTSCHLAND I/L BOND I/L 0.5% 15.04.30": ["Bonds", "Inflation-linked bonds", "Germany", "Europe", "EUR"],
+  "NETHERLANDS GOVERNMENT 0.5% 15.01.40": ["Bonds", "Government bonds", "Netherlands", "Europe", "EUR"],
+  "SPAIN LETRAS DEL TESORO 0% 15.01.27": ["Cash", "Treasury bills (<1y)", "Spain", "Europe", "EUR"],
+  "EUROPEAN INVESTMENT BANK 3.75% 14.02.33": ["Bonds", "Supranational bonds", "Europe", "Europe", "USD"],
+  "EUROPEAN UNION 0.4% 04.02.37": ["Bonds", "Supranational bonds", "Europe", "Europe", "EUR"],
+  "ABN AMRO BANK NV FRN 15.01.27": ["Bonds", "Corporate bonds", "Netherlands", "Europe", "EUR"],
+  "BANCA INTESA SPA 0% 17.02.28": ["Bonds", "Corporate bonds", "Italy", "Europe", "EUR"],
+  "EDP SERVICIOS FIN ESP SA 3.5% 16.07.30 CALL": ["Bonds", "Corporate bonds", "Portugal", "Europe", "EUR"],
+  "ING-DIBA AG 3.25% 15.02.28": ["Bonds", "Corporate bonds", "Germany", "Europe", "EUR"],
+  "REN FINANCE BV 3.375% 18.02.34 CALL": ["Bonds", "Corporate bonds", "Portugal", "Europe", "EUR"],
+  "REN FINANCE BV 3.5% 27.02.32 CALL": ["Bonds", "Corporate bonds", "Portugal", "Europe", "EUR"],
+  "SKANDINAVISKA ENSKILDA 3.75% 07.02.28": ["Bonds", "Corporate bonds", "Sweden", "Europe", "EUR"],
+  "US TREASURY N/B 1.875% 15.02.41": ["Bonds", "Government bonds", "United States", "North America", "USD"],
+  "US TREASURY N/B 2.75% 15.08.42": ["Bonds", "Government bonds", "United States", "North America", "USD"],
+  "US TREASURY N/B 3.375% 15.05.33": ["Bonds", "Government bonds", "United States", "North America", "USD"],
+  "ISHARES PHYSICAL GOLD ETC": ["Alternatives", "Gold & commodities", "Global", "Global", "USD"],
+  // ---- BPI funds
+  "BPI IMPACTO CLIMA - AÇÕES CLASE M": ["Equities", "Equity", "World", "World", null],
+  "BPI IMPACTO CLIMA - OBRIGAÇÕES CLASE M": ["Bonds", "Aggregate bonds", "World", "World", null],
+  "BPI OBRIGACOES MUNDIAIS O DE INVESTIMENTO ABERTO-M": ["Bonds", "Aggregate bonds", "World", "World", null],
+  "BPI OPORT.-M": ["Unclassified", "Not identified", "Unknown", "Unknown", null],
+  "CAIXABANK GLB INVESTMENT BPI ALTERNATIVE-M EUR ACC": ["Alternatives", "Long/short equity", "Iberia", "Europe", "EUR"],
+  "CAIXABANK GLB INVESTMENT BPI EUROPE FINA-M EUR ACC": ["Equities", "Equity", "Europe", "Europe", null],
+  "CAIXABANK GLB INVESTMENT BPI HIGH INCOME-I EUR ACC": ["Bonds", "High-yield credit", "World", "World", null],
+  "CAIXABANK GLB INVESTMENT BPI IBERIA-M EUR ACC": ["Equities", "Equity", "Iberia", "Europe", "EUR"],
+  "CAIXABANK GLB INVESTMENT BPI TECH REVOLU-M EUR ACC": ["Equities", "Equity", "World", "World", null],
+  // ---- active funds (Dinamico)
+  "AB FCP II EMERGMKTS VALUE PTF-S1 EUR ACC": ["Equities", "Equity", "Emerging Markets", "Emerging Markets", null],
+  "AMUNDI CORE EURO GOVERNMENT BOND UCITS ETF": ["Bonds", "Government bonds", "Euro Area", "Europe", "EUR"],
+  "AMUNDI EUR CORPORATE BOND ESG UCITS ETF": ["Bonds", "Corporate bonds", "Euro Area", "Europe", "EUR"],
+  "AMUNDI US BND-I EUR ACC HDGD": ["Bonds", "Aggregate bonds", "United States", "North America", "EUR"],
+  "AQR UCITS IIAQR ADAPTIVE EQ MKTNEUTRAL-RAU USD ACC": ["Alternatives", "Market neutral", "World", "World", "USD"],
+  "BDL REMPART EUROPE-I EUR ACC": ["Alternatives", "Long/short equity", "Europe", "Europe", "EUR"],
+  "BLACKROCK GLB GLB HY BND-I2 EUR ACC": ["Bonds", "High-yield credit", "World", "World", null],
+  "BLACKROCK GLB WRLD HEALTHSCIENCE-I2 EUR ACC": ["Equities", "Equity", "World", "World", null],
+  "BLUEBAY BLUEBAY IG EURO AGGREGATE BND-Q EUR ACC": ["Bonds", "Aggregate bonds", "Euro Area", "Europe", "EUR"],
+  "BNY MELLON GLB PLCBNY MELLON US MUN-W EUR ACC HDGD": ["Bonds", "Municipal bonds", "United States", "North America", "EUR"],
+  "DNCA INVEST ALPHA BNDS-F EUR ACC": ["Alternatives", "Absolute-return bonds", "Euro Area", "Europe", "EUR"],
+  "EDMOND DE ROTHSCHILD BIG DATA-P EUR ACC": ["Equities", "Equity", "World", "World", null],
+  "ELEVA UCITS ELEVA ABS RET EUROPE-R EUR ACC": ["Alternatives", "Long/short equity", "Europe", "Europe", "EUR"],
+  "GMO INVESTMENTS ICAV GMO EQ DISLOCATION -K EUR ACC": ["Alternatives", "Long/short equity", "World", "World", null],
+  "GOLDMAN SACHS EMERGMKTS ENHANCED IDX SUS-I EUR ACC": ["Equities", "Equity", "Emerging Markets", "Emerging Markets", null],
+  "GOLDMAN SACHS GOLDMAN SACHS EUROPE CORE-IS EUR ACC": ["Equities", "Equity", "Europe", "Europe", null],
+  "GOLDMAN SACHS SICAV GOLDMAN SA-IS EURHDGD SNAP ACC": ["Alternatives", "Absolute-return bonds", "World", "World", "EUR"],
+  "ISHARES CORE MSCI EM IMI UCITS ETF": ["Equities", "Equity", "Emerging Markets", "Emerging Markets", null],
+  "ISHARES CORE MSCI JAPAN IMI UCITS ETF": ["Equities", "Equity", "Japan", "Asia", null],
+  "ISHARES CORE S&P 500 UCITS ETF": ["Equities", "Equity", "United States", "North America", null],
+  "ISHARES EDGE MSCI WORLD QUALITY FACTOR UCITS ETF": ["Equities", "Equity", "World", "World", null],
+  "ISHARES EUR AGGREGATE BOND ESG SRI UCITS ETF": ["Bonds", "Aggregate bonds", "Euro Area", "Europe", "EUR"],
+  "ISHARES EUR CORP BOND ESG SRI UCITS ETF": ["Bonds", "Corporate bonds", "Euro Area", "Europe", "EUR"],
+  "ISHARES USD TREASURY BOND 7-10YR UCITS ETF": ["Bonds", "Government bonds", "United States", "North America", "USD"],
+  "ISHARES V PLC - ISHARES S&P 500 EUR HEDGED UCITS E": ["Equities", "Equity", "United States", "North America", "EUR"],
+  "JANUS H ABS RET-G EUR ACC": ["Alternatives", "Long/short equity", "United Kingdom", "Europe", "EUR"],
+  "JPM EU GOVERNMENT BND-I2 EUR ACC": ["Bonds", "Government bonds", "Euro Area", "Europe", "EUR"],
+  "JPM EUROPE EQ ABS ALPHA-I2PERF EUR ACC": ["Alternatives", "Long/short equity", "Europe", "Europe", "EUR"],
+  "JPM EUROPE STGIC VALUE-I2 EUR ACC": ["Equities", "Equity", "Europe", "Europe", null],
+  "JPM GLB FOCUS-I EUR ACC HDGD": ["Equities", "Equity", "World", "World", "EUR"],
+  "JPM JAPAN EQ-I2 EUR ACC": ["Equities", "Equity", "Japan", "Asia", null],
+  "JPM JPM ASIA PACIFIC EQ-I2 EUR ACC": ["Equities", "Equity", "Asia", "Asia", null],
+  "JPM JPM US AGGREGATE BND-I2 EUR ACC HDGD": ["Bonds", "Aggregate bonds", "United States", "North America", "EUR"],
+  "JPM US VALUE-I2 EUR ACC": ["Equities", "Equity", "United States", "North America", null],
+  "JUPITER MERIAN GLB EQ ABS RET-I EUR HDGD ACC": ["Alternatives", "Market neutral", "World", "World", "EUR"],
+  "LAZARD RATHMORE ALTERNATIVE-S EUR ACC HDGD": ["Alternatives", "Convertible arbitrage", "United States", "North America", "EUR"],
+  "LUMYNA-MW TOPS MKTNEUTRAL UCITS-B EUR ACC": ["Alternatives", "Market neutral", "World", "World", null],
+  "LUMYNAMARSHALL WACE UCITS SICAVLUMYNA-MW-G EUR INC": ["Alternatives", "Long/short equity", "World", "World", null],
+  "M&G LUX LUX GLB FLOATING RATE HY-JI H EUR ACC": ["Bonds", "High-yield credit", "World", "World", "EUR"],
+  "MAN PLCMAN JAPAN COREALPHA EQ-I EUR ACC": ["Equities", "Equity", "Japan", "Asia", null],
+  "MSTANLEY EURO CORPORATE BND-Z EUR ACC": ["Bonds", "Corporate bonds", "Euro Area", "Europe", "EUR"],
+  "MSTANLEY SUST EMERGMKTS EQ-Z EUR ACC": ["Equities", "Equity", "Emerging Markets", "Emerging Markets", null],
+  "MUZINICH SHORT DUR HY-H EUR ACC": ["Bonds", "High-yield credit", "World", "World", "EUR"],
+  "NEUBERGER SHORT DUR EURO BND-I EUR ACC": ["Bonds", "Corporate bonds", "Euro Area", "Europe", "EUR"],
+  "NOMURA IRELAND PUBLIC LIMITED COMPANY JA-R EUR ACC": ["Equities", "Equity", "Japan", "Asia", null],
+  "NORDEA GLB CLIMATE AND ENVIRONMENT-BI EUR": ["Equities", "Equity", "World", "World", null],
+  "PICTET EUR ST HY-J EUR ACC": ["Bonds", "High-yield credit", "Euro Area", "Europe", "EUR"],
+  "PICTET TR ATLAS-I EUR ACC": ["Alternatives", "Multi-strategy", "World", "World", null],
+  "PICTET TR MANDARIN-HI EUR ACC": ["Equities", "Equity", "China", "Asia", "EUR"],
+  "PIMCO GIS EURO BND-INST EUR ACC": ["Bonds", "Aggregate bonds", "Euro Area", "Europe", "EUR"],
+  "ROBECO BP GLB PREMIUM EQ-K EUR ACC": ["Equities", "Equity", "World", "World", null],
+  "ROBECO BP GLB PREMIUM EQ-KH EUR ACC": ["Equities", "Equity", "World", "World", "EUR"],
+  "ROBECO EURO SDG CREDITS-I EUR ACC": ["Bonds", "Corporate bonds", "Euro Area", "Europe", "EUR"],
+  "SCHRODER INT SELECTION EURO HY-IZ EUR ACC": ["Bonds", "High-yield credit", "Euro Area", "Europe", "EUR"],
+  "SCHRODER ISF EMERGMKTS-C EUR ACC": ["Equities", "Equity", "Emerging Markets", "Emerging Markets", null],
+  "SCHRODER ISF EURO CORPORATE BND-IZ EUR ACC": ["Bonds", "Corporate bonds", "Euro Area", "Europe", "EUR"],
+  "SCHRODER ISF EURO EQ-K1 EUR ACC": ["Equities", "Equity", "Euro Area", "Europe", "EUR"],
+  "SCHRODER ISF GLB GOLD-C EUR ACC": ["Equities", "Equity (gold miners)", "Global", "Global", null],
+  "SS SPDR MSCI WORLD UCITS ETF": ["Equities", "Equity", "World", "World", null],
+  "SS SPDR S&P 500 UCITS ETF": ["Equities", "Equity", "United States", "North America", null],
+  "T ROWE SICAV US SMALL COMP EQ-IN1 EUR ACC": ["Equities", "Equity", "United States", "North America", null],
+  "TIKEHAU SHORT DUR-SF EUR ACC": ["Bonds", "Corporate bonds", "Euro Area", "Europe", "EUR"],
+  "UBAM GLB HY SOLUTION-IH EUR ACC": ["Bonds", "High-yield credit", "World", "World", "EUR"],
+  "UBS BBG JAPAN GOV 1-3 UCITS ETF": ["Bonds", "Government bonds", "Japan", "Asia", "JPY"],
+  "UBS S&P 500 SCORED & SCREENED UCITS ETF": ["Equities", "Equity", "United States", "North America", null],
+  "VANGUARD EURO GOVERNMENT BND IDX-IPLUS EUR ACC": ["Bonds", "Government bonds", "Euro Area", "Europe", "EUR"],
+  "VANGUARD US GOVERNMENT BND IDX-INST PLUS EUR ACC": ["Bonds", "Government bonds", "United States", "North America", "EUR"],
+  "WISDOMTREE EUROPE DEFENCE UCITS ETF": ["Equities", "Equity", "Europe", "Europe", null],
+  "XTRACKERS MSCI WORLD UCITS ETF": ["Equities", "Equity", "World", "World", null],
+  "XTRACKERS S&P 500 EQUAL WEIGHT UCITS ETF": ["Equities", "Equity", "United States", "North America", null],
+  "XTRACKERS STOXX EUROPE 600 UCITS ETF": ["Equities", "Equity", "Europe", "Europe", null],
+  // ---- ETFs / funds (Universal)
+  "AXA IM EURO LIQUIDITY SRI-C EUR ACC": ["Cash", "Money market", "Euro Area", "Europe", "EUR"],
+  "FIRST TRUST NASDAQ CYBERSECURITY UCITS ETF": ["Equities", "Equity", "United States", "North America", null],
+  "INVESCO USD AT1 COCO BOND UCITS ETF": ["Bonds", "Bank capital (AT1)", "World", "World", "USD"],
+  "ISHARES AUTOMATION & ROBOTICS UCITS ETF": ["Equities", "Equity", "World", "World", null],
+  "ISHARES DIGITAL SECURITY UCITS ETF": ["Equities", "Equity", "World", "World", null],
+  "ISHARES DIVERSIFIED COMMODITY SWAP UCITS ETF": ["Alternatives", "Gold & commodities", "Global", "Global", "USD"],
+  "ISHARES EURO STOXX BANKS 30-15 UCITS ETF DE": ["Equities", "Equity", "Euro Area", "Europe", "EUR"],
+  "ISHARES GOLD PRODUCERS UCITS ETF": ["Equities", "Equity (gold miners)", "Global", "Global", null],
+  "ISHARES MSCI EM LATIN AMERICA UCITS ETF": ["Equities", "Equity", "Latin America", "Emerging Markets", null],
+  "ISHARES MSCI GLOBAL SEMICONDUCTORS UCITS ETF": ["Equities", "Equity", "World", "World", null],
+  "ISHARES NASDAQ-100 UCITS ETF DE": ["Equities", "Equity", "United States", "North America", null],
+  "ISHARES USD TREASURY BOND 0-1YR UCITS ETF": ["Bonds", "Government bonds", "United States", "North America", "USD"],
+  "SS SPDR FTSE GLOBAL CONVERTIBLE BOND UCITS ETF": ["Bonds", "Convertible bonds", "World", "World", null],
+  "UBS LUX MONEY MARKET USD-PREFERRED USD ACC": ["Cash", "Money market", "United States", "North America", "USD"],
+  "ISHARES MSCI ALL COUNTRY ASIA EX JAPAN ETF": ["Equities", "Equity", "Asia ex Japan", "Asia", null],
+  "ISHARES S&P 500 GROWTH ETF": ["Equities", "Equity", "United States", "North America", null],
+  // ---- liquidity
+  "CC (EUR) en BANCO BPI": ["Cash", "Bank deposits", "Portugal", "Europe", "EUR"],
+  "CC (EUR) en CECABANK": ["Cash", "Bank deposits", "Spain", "Europe", "EUR"],
+  "CC (GBP) en CECABANK": ["Cash", "Bank deposits", "Spain", "Europe", "GBP"],
+  "CC (JPY) en CECABANK": ["Cash", "Bank deposits", "Spain", "Europe", "JPY"],
+  "CC (USD) en CECABANK": ["Cash", "Bank deposits", "Spain", "Europe", "USD"],
+  "Valores Ativos": ["Cash", "Other receivables & payables", "Unknown", "Unknown", "EUR"],
+  "Valores Passivos": ["Cash", "Other receivables & payables", "Unknown", "Unknown", "EUR"],
+};
+
+/** Fallback for a position that is not in INSTRUMENT_DICTIONARY (a new name
+    next month): infer asset class, sub-class and a hedge flag from the NAME
+    and the report section. Never throws; "Unclassified" when nothing fits. */
+function inferInstrument(name, categoryPath) {
+  const u = String(name || "").toUpperCase();
+  const path = String(categoryPath || "");
+  const hedged = /HDGD|HEDGED|\bHGD\b|-\w*H EUR\b|\bH EUR\b|-HI EUR|-IH EUR|-KH EUR/.test(u);
+  let assetClass = "Unclassified", subClass = "Not identified";
+  if (/Dep[óo]sitos|Liquidez/i.test(path) || /^CC \(/.test(u)) { assetClass = "Cash"; subClass = "Bank deposits"; }
+  else if (/regularizar/i.test(path) || /^VALORES (ATIVOS|PASSIVOS)/.test(u)) { assetClass = "Cash"; subClass = "Other receivables & payables"; }
+  else if (/MONEY MARKET|LIQUIDITY|LIQUIDEZ/.test(u)) { assetClass = "Cash"; subClass = "Money market"; }
+  else if (/PHYSICAL GOLD|GOLD ETC|COMMODIT/.test(u)) { assetClass = "Alternatives"; subClass = "Gold & commodities"; }
+  else if (/ABS RET|MKTNEUTRAL|MARKET NEUTRAL|ALTERNATIVE|DISLOCATION|LONG.?SHORT/.test(u)) { assetClass = "Alternatives"; subClass = "Absolute return"; }
+  else if (/TREASURY|GOVERNMENT|GOV\b|BUND|LETRAS|\bGILT|OAT\b/.test(u) && !/CORP/.test(u)) { assetClass = "Bonds"; subClass = /I\/L|TIPS|INFLATION/.test(u) ? "Inflation-linked bonds" : "Government bonds"; }
+  else if (/\bHY\b|HIGH YIELD|HIGH INCOME/.test(u)) { assetClass = "Bonds"; subClass = "High-yield credit"; }
+  else if (/CORP|CREDIT|IG\b/.test(u)) { assetClass = "Bonds"; subClass = "Corporate bonds"; }
+  else if (/BOND|BND|AGGREGATE|FRN|\d+(\.\d+)?%\s+\d\d\.\d\d\.\d\d/.test(u)) { assetClass = "Bonds"; subClass = "Aggregate bonds"; }
+  else if (/ETF|UCITS|FUND|EQ\b|EQUITY|ACC\b|\bINC\b/.test(u)) { assetClass = "Equities"; subClass = "Equity"; }
+  return { assetClass, subClass, currencyExposure: hedged ? "EUR" : null, hedged };
+}
 
 /**
  * Classifies one security. Returns { country, region, method } where
@@ -229,26 +402,33 @@ const GOVERNMENT_BOND_RULES = [
  * "unknown" - surfaced in the UI so a user reviewing results can tell
  * a confident exact-match apart from a fresh pattern guess.
  */
-function classifySecurity(name) {
-  if (!name) return { country: "Unknown", region: "Unknown", method: "unknown" };
+function classifySecurity(name, categoryPath) {
+  const inferred = inferInstrument(name, categoryPath);
+  const base = { assetClass: inferred.assetClass, subClass: inferred.subClass, currency: inferred.currencyExposure };
+  if (!name) return { country: "Unknown", region: "Unknown", ...base, method: "unknown" };
+
+  const inst = INSTRUMENT_DICTIONARY[name];
+  if (inst) {
+    return { country: inst[2], region: inst[3], assetClass: inst[0], subClass: inst[1], currency: inst[4], method: "exact" };
+  }
 
   if (SECURITY_DICTIONARY[name]) {
-    return { ...SECURITY_DICTIONARY[name], method: "exact" };
+    return { ...SECURITY_DICTIONARY[name], ...base, method: "exact" };
   }
 
   const upper = name.toUpperCase();
 
   for (const rule of PATTERN_RULES) {
-    if (rule.test.test(upper)) return { country: rule.country, region: rule.region, method: "pattern" };
+    if (rule.test.test(upper)) return { country: rule.country, region: rule.region, ...base, method: "pattern" };
   }
   for (const rule of ISSUER_RULES) {
-    if (rule.test.test(upper)) return { country: rule.country, region: rule.region, method: "issuer" };
+    if (rule.test.test(upper)) return { country: rule.country, region: rule.region, ...base, method: "issuer" };
   }
   for (const rule of GOVERNMENT_BOND_RULES) {
-    if (rule.test.test(upper)) return { country: rule.country, region: rule.region, method: "government" };
+    if (rule.test.test(upper)) return { country: rule.country, region: rule.region, ...base, method: "government" };
   }
 
-  return { country: "Unknown", region: "Unknown", method: "unknown" };
+  return { country: "Unknown", region: "Unknown", ...base, method: "unknown" };
 }
 
 /**
@@ -262,7 +442,7 @@ function classifySecurity(name) {
 function classifyHoldings(fundHoldings) {
   const classified = fundHoldings.map((row) => {
     const name = row[3];
-    const result = classifySecurity(name);
+    const result = classifySecurity(name, row[2]);
     return { row, name, ...result };
   });
   const unclassified = classified.filter((c) => c.method === "unknown");
@@ -289,7 +469,7 @@ const ALLOWED_VALUES_TO_REGION = {
   Denmark: "Europe", Finland: "Europe", Ireland: "Europe", "United Kingdom": "Europe", Europe: "Europe",
   "United States": "North America", Canada: "North America",
   Japan: "Asia", China: "Asia", India: "Asia", Asia: "Asia",
-  Brazil: "South America", Australia: "Oceania", Mexico: "Emerging Markets",
+  Brazil: "South America", Australia: "Oceania", Mexico: "Emerging Markets", Iberia: "Europe", "Euro Area": "Europe", "Latin America": "Emerging Markets", "Asia ex Japan": "Asia",
   "Emerging Markets": "Emerging Markets", Global: "Global", World: "World",
 };
 
@@ -298,5 +478,7 @@ window.BPIGeoClassifier = {
   classifyHoldings,
   recordManualClassification,
   SECURITY_DICTIONARY,
+  INSTRUMENT_DICTIONARY,
+  inferInstrument,
   ALLOWED_VALUES_TO_REGION,
 };

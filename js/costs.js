@@ -147,7 +147,9 @@ function renderCostBreakdown(data) {
     ? `<p class="chart-legend-note">${top.name} — ${((top.annualEUR / totalKnownEUR) * 100).toFixed(0)}% of your ongoing portfolio costs.</p>`
     : "";
 
-  body.innerHTML = splitHTML + `<div class="cost-holding-bars">${rows}</div>` + shareNote;
+  const directOnlyNote = `<p class="chart-legend-note">Funds that don't publish an all-in ongoing charge (e.g. BPI Dinâmico) count only their direct fees - management and depositary. The costs of the funds they hold come on top, so the real figure is higher. See each product's page for details.</p>`;
+
+  body.innerHTML = splitHTML + `<div class="cost-holding-bars">${rows}</div>` + shareNote + directOnlyNote;
 }
 
 /* ---------- "What have I actually paid?" ---------- */
