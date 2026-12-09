@@ -1,13 +1,12 @@
 /* ============================================================
-   analytics.js - Migration Plan Phase 3: Overview reads Supabase
-   directly instead of repository.js's hand-kept mirror.
+   analytics.js - builds the one data object every page renders from.
+   getPortfolioDataAuto() is the entry point: signed in -> your own data from
+   Supabase (getPortfolioDataLive); signed out -> the public, percentages-only
+   RPCs (getPortfolioDataPublic). Both return the same contract shape.
+   There is no static/mock data source any more (repository.js was removed):
+   a failed load shows the last verified copy, or an explicit unavailable state.
 
-   getPortfolioDataLive() returns the EXACT same contract shape as
-   repository.js's getMockPortfolioData() (see that file's header comment
-   for the full shape) - ui.js/app.js/charts.js need zero changes, the
-   seam repository.js's own comment describes ("UI -> repository ->
-   mock | Excel parser | API") is exactly what this file now sits behind.
-
+   (Historical note kept from earlier phases:)
    Deliberate, honest boundary - NOT everything below is computed from
    Supabase: countries, regions and notCountrySpecificWeight still come
    from repository.js's real data, because their source (the Detailed
@@ -324,7 +323,7 @@ async function getPortfolioDataLive() {
     loadAccountsForPortfolio(portfolioId),
     loadSecurities(),
     fetchAllRows(() => window.db.from("transactions").select("*").eq("portfolio_id", portfolioId).eq("voided", false).order("date", { ascending: true }).order("id", { ascending: true })),
-    fetchAllRows(() => window.db.from("valuations").select("*").eq("portfolio_id", portfolioId).order("date", { ascending: true }).order("id", { ascending: true })),
+    fetchAllRows(() => window.db.from("valuations").select("*").eq("portfolio_id", portfolioId).order("date", { ascending: true }).order("created_at", { ascending: true }).order("id", { ascending: true })),
     getCosts(portfolioId),
     window.db.from("security_details").select("security_id, alloc_stocks_pct, alloc_bonds_pct, alloc_other_pct, alloc_cash_pct, last_verified"),
   ]);
@@ -499,7 +498,7 @@ async function getPortfolioDataLive() {
     : {};
 
   // ---------- XIRR ----------
-  // Same generic solver as repository.js (window.xirr, still loaded) -
+  // Same generic solver, now in calculations.js (xirr) -
   // every real, non-backfill transaction is a dated cash flow, current
   // total value is the hypothetical terminal one, on the latest
   // valuation date across all holdings.
@@ -1177,17 +1176,12 @@ async function getPortfolioDataPublic() {
   };
 }
 
-/** getMockPortfolioData() is Vera's REAL portfolio, hand-transcribed
-    into a static JS mirror (repository.js's own header comment) - not a
-    fake demo dataset. Safe as a fallback for a SIGNED-IN load failure
-    (only Vera herself ever sees that screen), but never safe as a
-    signed-out fallback: falling back to it there would hand an
-    anonymous visitor the exact security names/weights/accounts Layer 2/
-    Layer 3 exist specifically to keep private, the moment the public RPC
-    path fails for any reason (network hiccup, a migration not yet run,
-    a real bug). This returns the same empty/neutral shape
-    getPortfolioDataPublic() itself returns when there's simply nothing
-    to show - graceful degradation, never a silent leak. */
+/** The explicit "nothing to show" state: the same empty/neutral shape
+    getPortfolioDataPublic() returns when there is simply nothing to show.
+    Used when a load fails and there is no earlier verified copy. There is no
+    static or mock fallback anywhere - an empty state is honest, a stale
+    hand-typed portfolio is not (and would also leak holdings to signed-out
+    visitors). */
 function getPortfolioDataPublicUnavailable(loadError) {
   return {
     portfolio: { holdings: [], allHoldings: [], accounts: [], cash: null, transactions: [] },
@@ -1227,29 +1221,32 @@ function getPortfolioDataPublicUnavailable(loadError) {
     Cleared on sign-in/sign-out. */
 window.DataCache = (function () {
   const PREFIX = "pf:cache:";
-  const VER = (document.currentScript && document.currentScript.src.match(/[?&]v=(\d+)/) || [])[1] || "0";
+  const VER = (document.currentScript && document.currentScript.src.match(/[?&]v=([A-Za-z0-9]+)/) || [])[1] || "0";
   const mem = new Map();
   const persistent = (scope) => scope === "public";
+  // Entries are copied in and out so page code that mutates what it receives
+  // (renderers do) can never alter what a later page load is given.
+  const copy = (data) => { try { return structuredClone(data); } catch (_) { return JSON.parse(JSON.stringify(data)); } };
   function read(scope) {
-    if (mem.has(scope)) return mem.get(scope);
-    if (!persistent(scope)) return null;
-    try {
-      const raw = sessionStorage.getItem(PREFIX + scope);
-      if (!raw) return null;
-      const e = JSON.parse(raw);
-      if (e.ver !== VER) return null;
-      mem.set(scope, e);
-      return e;
-    } catch (_) { return null; }
+    let e = mem.get(scope);
+    if (!e && persistent(scope)) {
+      try {
+        const raw = sessionStorage.getItem(PREFIX + scope);
+        const parsed = raw && JSON.parse(raw);
+        if (parsed && parsed.ver === VER) { e = parsed; mem.set(scope, e); }
+      } catch (_) { /* unreadable: treat as empty */ }
+    }
+    return e ? { at: e.at, data: copy(e.data) } : null;
   }
   return {
     get(scope, ttlMs) { const e = read(scope); return e && Date.now() - e.at <= ttlMs ? e : null; },
     getStale(scope) { return read(scope); },
     set(scope, data) {
-      const e = { at: Date.now(), ver: VER, data };
+      const e = { at: Date.now(), ver: VER, data: copy(data) };
       mem.set(scope, e);
       if (persistent(scope)) { try { sessionStorage.setItem(PREFIX + scope, JSON.stringify(e)); } catch (_) { /* quota: memory copy still works */ } }
     },
+    has(scope) { return mem.has(scope); },
     clearAll() {
       mem.clear();
       try { Object.keys(sessionStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => sessionStorage.removeItem(k)); } catch (_) {}

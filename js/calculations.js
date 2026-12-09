@@ -1868,3 +1868,55 @@ window.computeCostEvolution = computeCostEvolution;
 window.computeHistoricalCashCosts = computeHistoricalCashCosts;
 window.computeAnnualCostBreakdown = computeAnnualCostBreakdown;
 window.detectComebackDate = detectComebackDate;
+
+/* ---------- Investor Return solver (moved here from repository.js, which only held a
+   hand-typed mock portfolio that nothing used any more) ---------- */
+
+/**
+ * XIRR (Investor Return) - the annualised return the INVESTOR actually
+ * earned, given the real timing and size of their own cash flows. This
+ * is deliberately a generic solver over an arbitrary list of dated cash
+ * flows, not a formula special-cased to today's two flows - the moment
+ * a new contribution/withdrawal lands in Transactions, it's one more
+ * entry in the `cashflows` array this function takes, never a rewrite.
+ *
+ * cashflows: [{ date: "YYYY-MM-DD", amount }] - negative = money the
+ * investor put in, positive = money they'd get back if they cashed out
+ * on that date (the final entry is always "current total value, as of
+ * its own valuation date" - not a real withdrawal, a hypothetical one).
+ *
+ * Solves NPV(r) = sum(amount_i / (1+r)^(years since first flow)) = 0
+ * via Newton-Raphson, falling back to bisection if Newton doesn't
+ * converge (guards against a bad first derivative on unusual cash-flow
+ * shapes - two contributions and one terminal value always converges
+ * cleanly, but this shouldn't silently break once the flow list grows).
+ */
+function xirr(cashflows) {
+  const d0 = new Date(cashflows[0].date);
+  const yearsSince = (d) => (new Date(d) - d0) / (365 * 86400000);
+  const npv = (r) => cashflows.reduce((s, cf) => s + cf.amount / Math.pow(1 + r, yearsSince(cf.date)), 0);
+  const npvDerivative = (r) => cashflows.reduce((s, cf) => {
+    const t = yearsSince(cf.date);
+    return s - (t * cf.amount) / Math.pow(1 + r, t + 1);
+  }, 0);
+
+  let r = 0.1;
+  for (let i = 0; i < 100; i++) {
+    const f = npv(r);
+    const fp = npvDerivative(r);
+    if (Math.abs(fp) < 1e-12) break;
+    const next = r - f / fp;
+    if (Math.abs(next - r) < 1e-9) return next;
+    r = next;
+  }
+
+  // Newton didn't converge (e.g. a pathological cash-flow shape) - fall
+  // back to bisection over a wide, sane range rather than returning a
+  // wrong number.
+  let lo = -0.9999, hi = 10;
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2;
+    if (npv(mid) > 0) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
