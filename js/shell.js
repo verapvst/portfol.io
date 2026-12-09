@@ -657,11 +657,6 @@ const METRIC_DOCS = {
     calculation: "Holdings are never edited directly - each row is derived from Transactions (units bought/sold) and Valuations (latest known value) per security, per docs/migration-plan.md §3.1. Avg. Cost Basis and Unrealised P&L use the average-cost method over that security's own buy/sell transactions - a security with no sell on record needs no per-unit tracking at all, its cost basis is simply everything paid in so far. When scoped to one account, every weight (Holdings, Top Concentrations, Security Allocation) is recomputed relative to that account's own subtotal, never the whole portfolio's.",
     source: "portfolio.holdings, computed by js/calculations.js:costBasisFromTransactions()/unrealisedPnL() from transactions + valuations - the same shared functions Performance reads from, never a page-local recomputation. Asset Class/Account Allocation/Geographic Exposure stay All-Portfolio-only - their source data (assetClassAllocation/regions/countries/currency) isn't split by account yet (still repository.js's not-yet-migrated import, see analytics.js's own header comment).",
   },
-  "top-holdings": {
-    definition: "The portfolio's five largest positions by weight.",
-    calculation: "All holdings sorted by weight, descending, top 5 kept.",
-    source: "portfolio.holdings.",
-  },
   "portfolio-health": {
     definition: "Objective structural facts about the portfolio - not a fabricated health score.",
     calculation: "Plain counts (holdings, accounts, transactions, countries, asset classes, currencies) and two ratios (largest position weight, cash ratio).",

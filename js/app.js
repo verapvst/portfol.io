@@ -184,7 +184,6 @@ function renderAll(data) {
   renderPublicHero(data);
   renderSnapshot($("kpi-grid"), buildKpiViewModels(data));
   initPerformanceCard(data);
-  renderHoldingsTable($("holdings-table"), data.portfolio.holdings, data.portfolio.accounts);
 
   // Asset-class summary + a geography highlight, not the full tabbed
   // breakdown (Product/Account/geography/sector/currency/style all move
