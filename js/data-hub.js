@@ -1715,7 +1715,28 @@ const BPI_OCR_STATUS_LABELS = {
     BPI app/BPINet UI). Returns line objects only (.text) - callers
     never touch word-level boxes/confidence, extractBpiCandidates()
     above works purely off Tesseract's own line text. */
+/** Tesseract (OCR) is only needed for BPI screenshots, so it is loaded the
+    first time it is used instead of on every Data Hub visit - the page no
+    longer depends on a third-party CDN just to open. (Its language data is
+    fetched by the library at that point too, so OCR itself still needs the
+    network; nothing else on the page does.) */
+let tesseractLoading = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve();
+  if (!tesseractLoading) {
+    tesseractLoading = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+      s.onload = resolve;
+      s.onerror = () => { tesseractLoading = null; reject(new Error("Couldn't load the OCR library (network). Try again, or paste the values by hand.")); };
+      document.head.appendChild(s);
+    });
+  }
+  return tesseractLoading;
+}
+
 async function runBpiScreenshotOcr(file) {
+  await loadTesseract();
   const result = await Tesseract.recognize(file, "por", {
     logger: (m) => {
       if (typeof m.progress === "number") {
