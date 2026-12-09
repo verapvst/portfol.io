@@ -993,7 +993,7 @@ async function getPortfolioDataLive() {
 
     This is Layer 2 ("Public Portfolio Insights") of the three-layer
     model: Layer 1 is the public research catalogue (Securities/Brokers -
-    products.js/brokers.js), Layer 3 is private personal holdings
+    products.js), Layer 3 is private personal holdings
     (exact securities, weights, accounts - authenticated only). This
     function must never blur into either neighbour: it returns real,
     aggregated, category-level facts (asset-class %, geographic %, the

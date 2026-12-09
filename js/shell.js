@@ -203,7 +203,6 @@ const NAV_CATEGORIES = [
       { label: "Transactions", href: "transactions.html" },
       { label: "Costs", href: "costs.html" },
       { label: "Securities", href: "products.html" },
-      { label: "Broker Comparison", href: "brokers.html" },
     ],
   },
   {
@@ -686,11 +685,6 @@ const METRIC_DOCS = {
     definition: "Every product with research data on file - funds, ETFs, PPRs and unit-linked insurance products, whether or not you actually hold them. A research tool, distinct from Portfolio Detail (\"what do I have\").",
     calculation: "No calculation - a filtered/sorted view of security_details joined to securities. Products you actually hold (per Transactions) are marked \"Held\"; everything else is research-only.",
     source: "supabase/migrations/0005_product_database.sql / 0006_seed_products_and_brokers.sql - real figures transcribed from the old Portfol.io app's Excel-derived master database (18 products), not estimated. Authenticated-only for now, see that migration's own RLS comment for why.",
-  },
-  "broker-comparison": {
-    definition: "Real costs, investor protection, and platform-quality scores for 10 brokers - a comparison tool, not a recommendation. Which broker fits you best depends on how you invest (small/frequent trades vs. large/infrequent, EUR-only vs. multi-currency, beginner vs. advanced), which this page deliberately doesn't decide for you.",
-    calculation: "No calculation on the cost/protection facts - transcribed directly from each broker's own disclosed terms. The six scores (Cost/Safety/Beginner/Advanced/Tax simplicity/UX) are the old Portfol.io app's own curated 1-10 ratings, carried over as-is, not recomputed.",
-    source: "supabase/migrations/0006_seed_products_and_brokers.sql - real figures transcribed from the old Portfol.io app's Excel-derived master database (10 brokers), not estimated. Authenticated-only for now, same as Securities.",
   },
   "product-score": {
     definition: "A 0-100 scorecard across nine dimensions - cost, tax efficiency, diversification, liquidity, transparency, scale, risk-adjusted efficiency, risk, and return. A scoring model, not a verdict: a low score on one dimension means \"know this about it\", not \"don't buy this\" - that's why every dimension is shown, not just the overall number.",

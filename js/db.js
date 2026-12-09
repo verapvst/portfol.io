@@ -234,12 +234,6 @@ async function isSecurityHeld(portfolioId, securityId) {
   return !!(data && data.length);
 }
 
-async function loadBrokers() {
-  const { data, error } = await window.db.from("brokers").select("*").order("name");
-  if (error) throw error;
-  return data || [];
-}
-
 /* ============================================================
    Market-data layer (supabase/migrations/0004_daily_prices.sql) -
    deliberately a NEW, separate seam from valueOfSecurityAsOf()
@@ -312,7 +306,7 @@ async function getDailyPrice(securityId, date) {
    silently corrupt every return calculated across the seam). */
 
 /** The small benchmarks reference table (currently 2 rows: sp500,
-    nasdaq100) - same shape as loadBrokers() above, no filter, no
+    nasdaq100) - same shape as the other catalogue loaders, no filter, no
     date-range. Includes data_type ('index_level' today, since 0023 -
     real SPX/NDX index levels, not a price-return series computed from
     an ETF) and instrument_type ('index') so callers can label honestly
