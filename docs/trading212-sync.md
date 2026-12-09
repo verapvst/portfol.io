@@ -65,6 +65,16 @@ Run `supabase/migrations/_schedule_sync_trading212.sql` (replace `<SYNC_TOKEN>`;
 do not commit the edited copy). 07:15 UTC daily. Stop it with
 `select cron.unschedule('sync-trading212');`.
 
+## The full automatic chain (target)
+| What | When | Where |
+|---|---|---|
+| ETF prices (EODHD) | nightly | cron `fetch-daily-prices-nightly` (active) |
+| Trading 212 trades/dividends/cash/positions | daily 07:15 UTC | cron `sync-trading212` (`_schedule_sync_trading212.sql`) |
+| S&P 500 / Nasdaq-100 (SPY/QQQ proxy) | Sundays 23:10 UTC | cron `fetch-benchmark-history-weekly` (active) |
+| ETF holding values (units x close) | Sundays 08:00 UTC | cron `derive-etf-valuations-weekly` (`_schedule_derive_etf_valuations.sql`, preview first) |
+New buys only reach Transactions (and so the derived values) once
+`write_enabled` is on; until then the sync only reports them.
+
 ## Limits and costs
 * Trading 212 limits are per account: orders/dividends/transactions history 20
   requests/min, positions 1/s, summary 1 per 5 s. The function waits 3.2 s between
