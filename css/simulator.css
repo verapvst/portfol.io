@@ -4,7 +4,7 @@
    coral = stale/bad, one restrained accent.
    ============================================================ */
 
-#sim-fresh-card, #sim-rates-card, #sim-outlook-card, #sim-ticket-card, #sim-result-card, #sim-reco-card { margin-bottom: var(--sp-6); }
+#sim-fresh-card, #sim-rates-card, #sim-outlook-card, #sim-ticket-card, #sim-result-card, #sim-reco-card, #timing-card, #tracker-card { margin-bottom: var(--sp-6); }
 
 .sim-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-3); }
 .sim-badge { font-size: 12px; font-weight: 500; padding: 4px 12px; border-radius: var(--r-pill); }
@@ -124,7 +124,24 @@
 .sim-skipped summary { cursor: pointer; }
 .sim-skipped ul { margin: var(--sp-2) 0 0 var(--sp-5); line-height: 1.6; }
 
+/* ---------- Top-up timing / tracker ---------- */
+.tm-controls { margin-bottom: var(--sp-4); }
+.tm-status-line { margin-bottom: var(--sp-3); }
+.tm-table th.tm-num, .tm-table td.tm-num { text-align: right; white-space: nowrap; }
+.tm-table td:first-child { color: var(--ink); min-width: 230px; }
+.tm-table tr.tm-hindsight td { color: var(--muted); font-style: italic; background: var(--glass-quiet-bg); }
+.tm-table tr.tm-hindsight td:first-child { color: var(--muted); }
+.tm-nodata { padding: var(--sp-4); border-radius: var(--r-lg); background: var(--glass-quiet-bg); border: 1px solid var(--card-border); font-size: 13.5px; line-height: 1.55; color: var(--ink); }
+.tm-nodata.is-inline { margin-bottom: var(--sp-4); }
+.tm-nodata p { margin: var(--sp-2) 0; color: var(--muted); }
+.tm-nodata ol { margin: var(--sp-2) 0 0 var(--sp-5); color: var(--muted); }
+.tm-nodata code { font-size: 12px; background: rgba(255,255,255,0.6); padding: 1px 5px; border-radius: 4px; }
+.tm-etf + .tm-etf { margin-top: var(--sp-6); padding-top: var(--sp-4); border-top: 1px solid var(--card-border); }
+.tm-etf .sim-h3 { margin-top: 0; }
+.tm-etf .sim-tiles { grid-template-columns: repeat(4, 1fr); }
+
 @media (max-width: 767px) {
+  .tm-etf .sim-tiles { grid-template-columns: 1fr 1fr; }
   .sim-form { grid-template-columns: 1fr; }
   .sim-rate-grid { grid-template-columns: 1fr; gap: var(--sp-3); }
   .sim-infl { grid-template-columns: 1fr; gap: var(--sp-2); }

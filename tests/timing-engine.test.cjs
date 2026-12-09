@@ -125,7 +125,7 @@ const byId = (res, id) => res.results.find((r) => r.id === id);
   const res = T.runBacktest({ points: pts, rules: T.defaultRules() });
   const d = byId(res, "dip");
   assert.ok(d.avgWaitDays > 0 && d.pctNotFirstDay > 0);
-  assert.ok(d.pctLastDay > 80);                                              // almost every month fell back to month end
+  assert.ok(d.pctDipFallback > 80);                                           // almost every month fell back to month end
 }
 
 // 9. too short -> no results, a clear high warning; short -> results + medium warning

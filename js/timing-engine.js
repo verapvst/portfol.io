@@ -123,14 +123,15 @@ const TimingEngine = (() => {
   }
 
   /** Index (into points) of the trading day a rule buys on in `month`.
-      Returns { i, firstI } - firstI is the month's first trading day, used to
-      measure how long a rule waited. */
+      Returns { i, firstI, triggered } - firstI is the month's first trading day,
+      used to measure how long a rule waited; triggered (dip rule only) says
+      whether the dip actually happened or the rule fell back to month end. */
   function pickDay(rule, month, points) {
     const idx = month.idx;
     const firstI = idx[0];
     const lastI = idx[idx.length - 1];
     const onOrAfter = (date) => idx.find((i) => points[i].date >= date) ?? lastI;
-    let i;
+    let i, triggered = null;
     switch (rule.type) {
       case "first": i = firstI; break;
       case "last": i = lastI; break;
@@ -149,19 +150,19 @@ const TimingEngine = (() => {
       case "bestMonth": i = argExtreme(points, idx, (a, b) => a < b); break;
       case "worstMonth": i = argExtreme(points, idx, (a, b) => a > b); break;
       case "dip": {
-        i = lastI;
+        i = lastI; triggered = false;
         for (const j of idx) {
           const from = Math.max(0, j - rule.lookback + 1);
           if (j - from + 1 < Math.min(20, rule.lookback)) continue;      // not enough history to call a "high"
           let high = 0;
           for (let k = from; k <= j; k++) if (points[k].p > high) high = points[k].p;
-          if (points[j].p <= high * (1 - rule.dropPct / 100)) { i = j; break; }
+          if (points[j].p <= high * (1 - rule.dropPct / 100)) { i = j; triggered = true; break; }
         }
         break;
       }
       default: throw new Error(`Unknown rule type: ${rule.type}`);
     }
-    return { i, firstI };
+    return { i, firstI, triggered };
   }
 
   /* ---------- Backtest ---------- */
@@ -225,7 +226,7 @@ const TimingEngine = (() => {
         avgPriceVsMonthAvgPct: mean(prices.map((p, k) => (p / monthAvg[k] - 1) * 100)),
         avgWaitDays: mean(waits),
         pctNotFirstDay: (picks.filter((pk) => pk.i !== pk.firstI).length / picks.length) * 100,
-        pctLastDay: (picks.filter((pk, k) => pk.i === used[k].idx[used[k].idx.length - 1]).length / picks.length) * 100,
+        pctDipFallback: rule.type === "dip" ? (picks.filter((pk) => !pk.triggered).length / picks.length) * 100 : null,
       };
     });
 
@@ -243,7 +244,7 @@ const TimingEngine = (() => {
         dearerThanBaselinePct: (dearer / r.nBuys) * 100,
         avgWaitDays: r.avgWaitDays,
         pctNotFirstDay: r.pctNotFirstDay,
-        pctLastDay: r.pctLastDay,
+        pctDipFallback: r.pctDipFallback,
       };
     });
 

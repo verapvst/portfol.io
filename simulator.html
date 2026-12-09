@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/theme.css?v=165">
-<link rel="stylesheet" href="css/layout.css?v=165">
-<link rel="stylesheet" href="css/components.css?v=165">
-<link rel="stylesheet" href="css/simulator.css?v=165">
+<link rel="stylesheet" href="css/theme.css?v=166">
+<link rel="stylesheet" href="css/layout.css?v=166">
+<link rel="stylesheet" href="css/components.css?v=166">
+<link rel="stylesheet" href="css/simulator.css?v=166">
 </head>
 <body>
 <div id="app">
@@ -58,6 +58,18 @@
       <div id="sim-result-body"></div>
     </section>
 
+    <section class="card glass" id="timing-card">
+      <div class="card-header"><div class="card-header-title"><h2 class="section-title">Top-up timing</h2></div></div>
+      <p class="section-hint">For a fixed monthly top-up: does the day you buy matter? A backtest of simple rules on real daily prices - an analysis of the past, not a prediction or advice.</p>
+      <div id="timing-body"><p class="sim-empty">Loading…</p></div>
+    </section>
+
+    <section class="card glass" id="tracker-card">
+      <div class="card-header"><div class="card-header-title"><h2 class="section-title">Top-up tracker</h2></div></div>
+      <p class="section-hint">Per ETF: shares bought at each top-up, shares held and average cost over time.</p>
+      <div id="tracker-body"></div>
+    </section>
+
     <section class="card glass" id="sim-reco-card">
       <div class="card-header"><div class="card-header-title"><h2 class="section-title">Guided suggestions</h2></div></div>
       <p class="section-hint">Answer a few questions and the model ranks the securities in the database for your portfolio. Model output for research, not personal advice.</p>
@@ -69,19 +81,21 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="js/supabaseConfig.js?v=165"></script>
-<script src="js/supabaseClient.js?v=165"></script>
+<script src="js/supabaseConfig.js?v=166"></script>
+<script src="js/supabaseClient.js?v=166"></script>
 
-<script src="js/utils.js?v=165"></script>
-<script src="js/calculations.js?v=165"></script>
-<script src="js/repository.js?v=165"></script>
+<script src="js/utils.js?v=166"></script>
+<script src="js/calculations.js?v=166"></script>
+<script src="js/repository.js?v=166"></script>
 
-<script src="js/charts.js?v=165"></script>
-<script src="js/shell.js?v=165"></script>
-<script src="js/auth.js?v=165"></script>
-<script src="js/db.js?v=165"></script>
-<script src="js/analytics.js?v=165"></script>
-<script src="js/simulator-engine.js?v=165"></script>
-<script src="js/simulator.js?v=165"></script>
+<script src="js/charts.js?v=166"></script>
+<script src="js/shell.js?v=166"></script>
+<script src="js/auth.js?v=166"></script>
+<script src="js/db.js?v=166"></script>
+<script src="js/analytics.js?v=166"></script>
+<script src="js/simulator-engine.js?v=166"></script>
+<script src="js/simulator.js?v=166"></script>
+<script src="js/timing-engine.js?v=166"></script>
+<script src="js/timing.js?v=166"></script>
 </body>
 </html>

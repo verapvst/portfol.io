@@ -764,6 +764,7 @@ async function loadPage() {
   renderOutlook();
   renderTicket();
   renderReco();
+  if (window.TopUpTools) window.TopUpTools.init({ signedIn: state.signedIn });
 }
 
 function init() {
