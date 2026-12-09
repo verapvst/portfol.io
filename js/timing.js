@@ -403,9 +403,12 @@ const TopUpTools = (() => {
     if (bf) bf.addEventListener("click", runBackfill);
   }
 
-  async function init({ signedIn }) {
-    tm.signedIn = !!signedIn;
-    if (!window.db || !E) { $("timing-body").innerHTML = `<p class="sim-empty">Supabase isn't configured yet.</p>`; return; }
+  /** The backtest card is a research tool, not part of the everyday view, and
+      loading it costs ~25 queries (row counts + first/last date per series).
+      So it loads only when asked, once. */
+  async function loadTiming() {
+    const body = $("timing-body");
+    body.innerHTML = `<p class="sim-empty">Loading…</p>`;
     try {
       await loadSources();
       // default: the longest broad index that has data, else the first ETF
@@ -413,8 +416,17 @@ const TopUpTools = (() => {
       tm.selected = (tm.selected && tm.sources.some((s) => s.key === tm.selected)) ? tm.selected : (withData[0] || tm.sources[0] || {}).key;
       render();
     } catch (err) {
-      $("timing-body").innerHTML = `<p class="sim-note is-error">Couldn't load price history: ${escH(err.message || err)}</p>`;
+      body.innerHTML = `<p class="sim-note is-error">Couldn't load price history: ${escH(err.message || err)} <button type="button" class="btn" id="tm-load">Try again</button></p>`;
+      const retry = $("tm-load"); if (retry) retry.addEventListener("click", loadTiming);
     }
+  }
+
+  async function init({ signedIn }) {
+    tm.signedIn = !!signedIn;
+    if (!window.db || !E) { $("timing-body").innerHTML = `<p class="sim-empty">Database unavailable.</p>`; return; }
+    if (tm.loaded) { loadTracker(); return; }
+    $("timing-body").innerHTML = `<p class="sim-empty">Loads on request to keep this page light. <button type="button" class="btn" id="tm-load">Load backtest data</button></p>`;
+    $("tm-load").addEventListener("click", () => { tm.loaded = true; loadTiming(); });
     loadTracker();
   }
 
