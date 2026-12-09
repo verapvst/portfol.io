@@ -8,10 +8,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="css/theme.css?v=171">
-<link rel="stylesheet" href="css/layout.css?v=171">
-<link rel="stylesheet" href="css/components.css?v=171">
-<link rel="stylesheet" href="css/data-hub.css?v=171">
+<link rel="stylesheet" href="css/theme.css?v=a117ecab77">
+<link rel="stylesheet" href="css/layout.css?v=a117ecab77">
+<link rel="stylesheet" href="css/components.css?v=a117ecab77">
+<link rel="stylesheet" href="css/data-hub.css?v=a117ecab77">
+<meta name="app-build" content="a117ecab77">
 </head>
 <body>
 <div id="app">
@@ -299,33 +300,33 @@
   </div>
 </div>
 
-<script src="vendor/supabase-js-2.120.0.umd.js?v=171"></script>
-<script src="js/supabaseConfig.js?v=171"></script>
-<script src="js/supabaseClient.js?v=171"></script>
+<script src="js/version.js?v=a117ecab77"></script>
+<script src="vendor/supabase-js-2.120.0.umd.js?v=a117ecab77"></script>
+<script src="js/supabaseConfig.js?v=a117ecab77"></script>
+<script src="js/supabaseClient.js?v=a117ecab77"></script>
 
-<script src="js/utils.js?v=171"></script>
-<script src="js/calculations.js?v=171"></script>
-<script src="js/repository.js?v=171"></script>
-<script src="js/shell.js?v=171"></script>
-<script src="js/auth.js?v=171"></script>
-<script src="js/db.js?v=171"></script>
+<script src="js/utils.js?v=a117ecab77"></script>
+<script src="js/calculations.js?v=a117ecab77"></script>
+<script src="js/shell.js?v=a117ecab77"></script>
+<script src="js/auth.js?v=a117ecab77"></script>
+<script src="js/db.js?v=a117ecab77"></script>
 <!-- Only for getPortfolioDataAuto() - the ONE canonical "what does the
      user currently hold" definition every other page already uses
      (Overview, Portfolio Detail, Performance). Update Portfolio's own
      held-security check reuses it rather than re-deriving holdings
      from transactions/valuations a second, possibly-diverging way. -->
-<script src="js/analytics.js?v=171"></script>
+<script src="js/analytics.js?v=a117ecab77"></script>
 
-<script src="js/importer/vendor/pdf.min.js?v=171"></script>
-<script>pdfjsLib.GlobalWorkerOptions.workerSrc = "js/importer/vendor/pdf.worker.min.js?v=171";</script>
-<script src="js/importer/field.js?v=171"></script>
-<script src="js/importer/numbers.js?v=171"></script>
-<script src="js/importer/pdfReader.js?v=171"></script>
-<script src="js/importer/classifier.js?v=171"></script>
-<script src="js/importer/monthlyFactsheetParser.js?v=171"></script>
-<script src="js/importer/holdingsReportParser.js?v=171"></script>
-<script src="js/importer/consolidate.js?v=171"></script>
-<script src="js/importer/geoClassifier.js?v=171"></script>
+<script src="js/importer/vendor/pdf.min.js?v=a117ecab77"></script>
+<script>pdfjsLib.GlobalWorkerOptions.workerSrc = "js/importer/vendor/pdf.worker.min.js?v=a117ecab77";</script>
+<script src="js/importer/field.js?v=a117ecab77"></script>
+<script src="js/importer/numbers.js?v=a117ecab77"></script>
+<script src="js/importer/pdfReader.js?v=a117ecab77"></script>
+<script src="js/importer/classifier.js?v=a117ecab77"></script>
+<script src="js/importer/monthlyFactsheetParser.js?v=a117ecab77"></script>
+<script src="js/importer/holdingsReportParser.js?v=a117ecab77"></script>
+<script src="js/importer/consolidate.js?v=a117ecab77"></script>
+<script src="js/importer/geoClassifier.js?v=a117ecab77"></script>
 
 <!-- Tesseract.js - OCR runs fully client-side (WASM + Web Worker), same
      "loaded from a CDN, but the actual USER DATA never leaves the
@@ -334,6 +335,6 @@
      is never sent anywhere. See js/data-hub.js's runBpiScreenshotOcr()
      for the one place this global is actually called. -->
 
-<script src="js/data-hub.js?v=171"></script>
+<script src="js/data-hub.js?v=a117ecab77"></script>
 </body>
 </html>
