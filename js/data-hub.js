@@ -385,7 +385,7 @@ function dbLoadBlockHTML(groupKey, group) {
   if (!group.fichaMensal && !group.holdingsReport) return "";
 
   if (!window.db) {
-    return `<div class="db-load-block"><p class="db-load-signedout">Supabase isn't configured yet.</p></div>`;
+    return `<div class="db-load-block"><p class="db-load-signedout">${window.dbUnavailableReason || 'The database is unavailable.'}</p></div>`;
   }
   if (!currentUser()) {
     return `

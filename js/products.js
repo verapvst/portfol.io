@@ -166,7 +166,7 @@ async function loadProductLibraryPage() {
   const user = currentUser();
 
   if (!window.db) {
-    body.innerHTML = `<p class="costs-error">Supabase isn't configured yet (js/supabaseConfig.js).</p>`;
+    body.innerHTML = `<p class="costs-error">${window.dbUnavailableReason || 'The database is unavailable.'}</p>`;
     return;
   }
 

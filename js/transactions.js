@@ -505,7 +505,7 @@ async function loadTransactionsPage() {
   const user = currentUser();
 
   if (!window.db) {
-    container.innerHTML = `<p class="transactions-error">Supabase isn't configured yet (js/supabaseConfig.js).</p>`;
+    container.innerHTML = `<p class="transactions-error">${window.dbUnavailableReason || 'The database is unavailable.'}</p>`;
     $("add-transaction-btn").disabled = true;
     return;
   }

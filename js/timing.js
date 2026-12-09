@@ -423,7 +423,7 @@ const TopUpTools = (() => {
 
   async function init({ signedIn }) {
     tm.signedIn = !!signedIn;
-    if (!window.db || !E) { $("timing-body").innerHTML = `<p class="sim-empty">Database unavailable.</p>`; return; }
+    if (!window.db || !E) { $("timing-body").innerHTML = `<p class="sim-empty">${window.dbUnavailableReason || "Database unavailable."}</p>`; return; }
     if (tm.loaded) { loadTracker(); return; }
     $("timing-body").innerHTML = `<p class="sim-empty">Loads on request to keep this page light. <button type="button" class="btn" id="tm-load">Load backtest data</button></p>`;
     $("tm-load").addEventListener("click", () => { tm.loaded = true; loadTiming(); });

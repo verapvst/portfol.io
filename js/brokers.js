@@ -154,7 +154,7 @@ async function loadBrokersPage() {
   const body = $("brokers-body");
 
   if (!window.db) {
-    body.innerHTML = `<p class="costs-error">Supabase isn't configured yet (js/supabaseConfig.js).</p>`;
+    body.innerHTML = `<p class="costs-error">${window.dbUnavailableReason || 'The database is unavailable.'}</p>`;
     return;
   }
 

@@ -751,7 +751,12 @@ async function runReco() {
 
 async function loadPage() {
   state.signedIn = !!currentUser();
-  if (!window.db) { $("sim-fresh-body").innerHTML = `<p class="sim-empty">Supabase isn't configured yet.</p>`; return; }
+  if (!window.db) {
+    const msg = `<p class="sim-empty">${window.dbUnavailableReason || 'The database is unavailable.'}</p>`;
+    $("sim-fresh-body").innerHTML = msg;
+    $("timing-body").innerHTML = msg;
+    return;
+  }
   try {
     await loadMarketData();
     if (state.signedIn) await loadPrivateData();

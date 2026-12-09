@@ -442,7 +442,7 @@ async function loadActivityPage() {
   signedIn = !!currentUser();
 
   if (!window.db) {
-    $("act-due-body").innerHTML = `<p class="costs-error">Supabase isn't configured yet (js/supabaseConfig.js).</p>`;
+    $("act-due-body").innerHTML = `<p class="costs-error">${window.dbUnavailableReason || 'The database is unavailable.'}</p>`;
     return;
   }
 
@@ -457,7 +457,7 @@ async function loadActivityPage() {
     currentPortfolioId = await ensurePortfolio();
     const [txnRes, valRes, costRes, data] = await Promise.all([
       fetchAllRows(() => window.db.from("transactions").select("*, accounts(id, name), securities(id, name)").eq("portfolio_id", currentPortfolioId).eq("voided", false).order("date", { ascending: true }).order("id", { ascending: true })),
-      fetchAllRows(() => window.db.from("valuations").select("*, securities(id, name)").eq("portfolio_id", currentPortfolioId).order("date", { ascending: true }).order("id", { ascending: true })),
+      fetchAllRows(() => window.db.from("valuations").select("*, securities(id, name)").eq("portfolio_id", currentPortfolioId).order("date", { ascending: true }).order("created_at", { ascending: true }).order("id", { ascending: true })),
       fetchAllRows(() => window.db.from("costs").select("*, securities(id, name), accounts(id, name)").eq("portfolio_id", currentPortfolioId).order("date", { ascending: true }).order("id", { ascending: true })),
       getPortfolioDataAuto(),
     ]);

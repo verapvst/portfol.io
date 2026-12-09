@@ -664,7 +664,7 @@ function renderNotFound(reason) {
 async function loadProductDetailPage() {
   const id = productIdFromURL();
   if (!id) { renderNotFound("No product specified."); return; }
-  if (!window.db) { renderNotFound("Supabase isn't configured yet (js/supabaseConfig.js)."); return; }
+  if (!window.db) { renderNotFound(window.dbUnavailableReason || "The database is unavailable."); return; }
 
   $("product-detail-body").innerHTML = `<p class="costs-empty">Loading…</p>`;
   try {

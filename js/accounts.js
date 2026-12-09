@@ -235,7 +235,7 @@ async function loadAccountsPage() {
   const user = currentUser();
 
   if (!window.db) {
-    container.innerHTML = `<p class="accounts-error">Supabase isn't configured yet (js/supabaseConfig.js).</p>`;
+    container.innerHTML = `<p class="accounts-error">${window.dbUnavailableReason || 'The database is unavailable.'}</p>`;
     $("add-account-btn").disabled = true;
     return;
   }

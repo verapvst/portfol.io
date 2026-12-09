@@ -552,7 +552,7 @@ async function loadCostsPage() {
 
   if (!window.db) {
     $("costs-signedin").hidden = true;
-    $("costs-signedout-slot").innerHTML = `<p class="costs-error">Supabase isn't configured yet (js/supabaseConfig.js).</p>`;
+    $("costs-signedout-slot").innerHTML = `<p class="costs-error">${window.dbUnavailableReason || 'The database is unavailable.'}</p>`;
     return;
   }
 
