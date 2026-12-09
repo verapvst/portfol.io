@@ -116,10 +116,11 @@ function computeValueChecks() {
   }).filter((m) => m.status !== "none");
 }
 
-function lastValuationFor(securityId) {
+function lastValuationFor(securityId, onOrBefore) {
   let best = null;
   for (const v of valuationRows) {
     if (v.security_id !== securityId) continue;
+    if (onOrBefore && v.date > onOrBefore) continue;
     if (!best || v.date > best.date) best = v;
   }
   return best;
@@ -277,6 +278,14 @@ function initValueModal() {
         <span class="act-modal-name" id="act-modal-name"></span>
         <span class="act-modal-hint" id="act-modal-hint"></span>
       </div>
+      <div class="act-prev glass-quiet" id="act-prev" hidden>
+        <div class="act-prev-main">
+          <span class="act-prev-label">Previous value</span>
+          <button type="button" class="act-prev-value" id="act-prev-value" title="Use the previous value"></button>
+          <span class="act-prev-date" id="act-prev-date"></span>
+        </div>
+        <span class="act-prev-delta" id="act-prev-delta"></span>
+      </div>
       <div class="act-form-field"><label for="act-date">Date</label><input id="act-date" type="date" /></div>
       <div class="act-form-field"><label for="act-value">Value (EUR)</label><input id="act-value" type="number" step="any" inputmode="decimal" /></div>
       <div class="act-form-field"><label for="act-units">Units (optional)</label><input id="act-units" type="number" step="any" inputmode="decimal" /></div>
@@ -293,6 +302,12 @@ function initValueModal() {
   root._close = close;
   root._onKey = onKey;
   root.querySelector("#act-modal-backdrop").addEventListener("click", close);
+  const refresh = () => updatePrevious(root);
+  root.querySelector("#act-value").addEventListener("input", refresh);
+  root.querySelector("#act-date").addEventListener("change", () => { root._prefilled = false; updatePrevious(root); });
+  root.querySelector("#act-prev-value").addEventListener("click", () => {
+    if (root._prev) { $("act-value").value = root._prev.value_eur; updatePrevious(root); $("act-value").focus(); $("act-value").select(); }
+  });
   root.querySelector("#act-form-cancel").addEventListener("click", close);
 
   root.querySelector("#act-form-submit").addEventListener("click", async () => {
@@ -323,6 +338,35 @@ function initValueModal() {
   });
 }
 
+/** The value recorded just before the date being entered, shown prominently,
+    plus the live change (EUR and %) against what's typed - so a value can be
+    nudged up or down from the previous one instead of typed from scratch. */
+function updatePrevious(root) {
+  const securityId = root.dataset.securityId;
+  const date = $("act-date").value;
+  const prev = lastValuationFor(securityId, date ? shiftISO(date, -1) : undefined);
+  root._prev = prev;
+  const box = $("act-prev");
+  if (!prev) { box.hidden = true; return; }
+  box.hidden = false;
+  $("act-prev-value").textContent = fmtEUR(prev.value_eur);
+  $("act-prev-date").textContent = `on ${shortDate(prev.date)}`;
+  const typed = $("act-value").value;
+  const el = $("act-prev-delta");
+  if (typed === "" || !(Number(prev.value_eur) > 0)) { el.textContent = "Tap the value to reuse it"; el.className = "act-prev-delta"; return; }
+  const diff = Number(typed) - Number(prev.value_eur);
+  const pct = (diff / Number(prev.value_eur)) * 100;
+  const sign = diff > 0 ? "+" : diff < 0 ? "−" : "";
+  el.textContent = `${sign}${fmtEUR(Math.abs(diff))} (${sign}${Math.abs(pct).toFixed(2)}%)`;
+  el.className = `act-prev-delta ${diff > 0 ? "up" : diff < 0 ? "down" : ""}`;
+}
+
+function shiftISO(iso, days) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 function openValueModal(securityId, monthKey) {
   const root = $("act-modal-root");
   const security = heldSecurities.find((h) => h.id === securityId);
@@ -333,18 +377,19 @@ function openValueModal(securityId, monthKey) {
 
   root.dataset.securityId = securityId;
   $("act-modal-name").textContent = security.name;
-  const last = lastValuationFor(securityId);
-  $("act-modal-hint").textContent = last
-    ? `Last recorded: ${fmtEUR(last.value_eur)} on ${shortDate(last.date)}. Adds a new dated value, never overwrites.`
-    : "Adds a new dated value, never overwrites.";
+  $("act-modal-hint").textContent = "Adds a new dated value, never overwrites.";
   $("act-date").value = defaultDate;
-  $("act-value").value = "";
-  $("act-units").value = "";
+  // Start from the previous value (and units) so it only needs a small
+  // adjustment up or down, not typing from scratch.
+  const last = lastValuationFor(securityId, shiftISO(defaultDate, -1));
+  $("act-value").value = last ? last.value_eur : "";
+  $("act-units").value = last && last.units != null ? last.units : "";
   $("act-form-error").textContent = "";
+  updatePrevious(root);
 
   root.classList.add("open");
   document.addEventListener("keydown", root._onKey);
-  setTimeout(() => $("act-value").focus(), 50);
+  setTimeout(() => { $("act-value").focus(); $("act-value").select(); }, 50);
 }
 
 /* ---------- Signed out: the structure, never the data ---------- */
