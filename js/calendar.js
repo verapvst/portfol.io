@@ -29,7 +29,7 @@ let signedIn = false;
 let valuationRows = [];
 let heldSecurities = [];
 let allEvents = [];
-let latestBpiReportDate = null;
+let bpiReportByFund = new Map(); // security_id -> latest report_date of its BPI monthly report
 let bpiChecked = false;
 let showAllMonths = false;
 let feedFilterKey = "all";
@@ -140,20 +140,30 @@ function bpiRowHTML() {
   const prev = new Date(last.getFullYear(), last.getMonth() - 1, 1);
   const prevStart = isoDate(prev.getFullYear(), prev.getMonth(), 1);
   const dueISO = dueDateFor(prev.getFullYear(), prev.getMonth(), BPI_REPORT_DUE_DAY);
-  const upToDate = latestBpiReportDate && latestBpiReportDate >= prevStart;
-  const status = upToDate ? "done" : dueStatus(dueISO);
-  const detail = latestBpiReportDate
-    ? `Latest on file: ${shortDate(latestBpiReportDate)}`
-    : "No report on file yet";
+  // One row per BPI fund held: each has its own Ficha Mensal + Carteira
+  // Detalhada, so each is tracked (and uploaded) on its own.
+  const funds = heldSecurities.filter((h) => bpiReportByFund.has(h.id));
+  if (!funds.length) return "";
+  const rows = funds.map((h) => {
+    const date = bpiReportByFund.get(h.id);
+    const upToDate = date >= prevStart;
+    const status = upToDate ? "done" : dueStatus(dueISO);
+    return `
+      <div class="act-missing-row">
+        <span class="act-missing-name">${escapeHTML(h.name)}<small class="act-fund-sub">Ficha Mensal + Carteira Detalhada · latest ${shortDate(date)}</small></span>
+        <span class="act-fund-side">
+          ${statusPill(status, dueISO)}
+          ${upToDate ? "" : `<a class="act-btn" href="data-hub.html#import-card">Upload</a>`}
+        </span>
+      </div>`;
+  }).join("");
+  const anyDue = funds.some((h) => bpiReportByFund.get(h.id) < prevStart);
   return `
-    <div class="act-item${status === "done" ? "" : " needs-action"}">
+    <div class="act-item${anyDue ? " needs-action" : ""}">
       <div class="act-item-main">
-        <p class="act-item-title">BPI monthly report</p>
-        <p class="act-item-sub">${detail}. Only the latest report matters: it's a snapshot of what each fund holds today.</p>
-      </div>
-      <div class="act-item-side">
-        ${statusPill(status, dueISO)}
-        ${status === "done" ? "" : `<a class="act-btn" href="data-hub.html#import-card">Upload report</a>`}
+        <p class="act-item-title">BPI monthly reports</p>
+        <p class="act-item-sub">Each fund has its own Ficha Mensal and Carteira Detalhada - upload both together. Only the latest matters: it's a snapshot of what the fund holds today.</p>
+        <div class="act-missing">${rows}</div>
       </div>
     </div>`;
 }
@@ -453,9 +463,13 @@ async function loadActivityPage() {
     // Latest BPI report on file (a snapshot - only the newest matters).
     // Fails soft: if the table can't be read, the BPI row is just hidden.
     try {
-      const { data: latest, error } = await window.db.from("detailed_portfolio_holdings")
-        .select("report_date").order("report_date", { ascending: false }).limit(1);
-      if (!error) { latestBpiReportDate = latest?.[0]?.report_date || null; bpiChecked = true; }
+      const { data: reports, error } = await window.db.from("detailed_portfolio_holdings")
+        .select("security_id, report_date").order("report_date", { ascending: false }).limit(5000);
+      if (!error) {
+        bpiReportByFund = new Map();
+        for (const r of reports || []) if (!bpiReportByFund.has(r.security_id)) bpiReportByFund.set(r.security_id, r.report_date);
+        bpiChecked = true;
+      }
     } catch (err) { /* optional signal */ }
 
     renderDue();

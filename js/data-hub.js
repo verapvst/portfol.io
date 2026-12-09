@@ -324,7 +324,15 @@ async function loadDbContext() {
     PDF prints the fund name without the accent and the old plain
     .toLowerCase() comparison treated that as a different security. */
 function guessSecurityId(fundName) {
-  const match = state.securities.find((s) => normalizeName(s.name) === normalizeName(fundName || ""));
+  // Looser than exact: "BPI UNIVERSAL" (the PDF) must find "BPI Universal
+  // (Fundo)" (the security) - a real import created a duplicate security
+  // that way. Parentheses ("(Fundo)"), the word "fundo" and punctuation are
+  // ignored on both sides.
+  const loose = (n) => normalizeName(n).replace(/\([^)]*\)/g, " ").replace(/\bfundos?\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+  const target = loose(fundName);
+  if (!target) return "";
+  const match = state.securities.find((s) => normalizeName(s.name) === normalizeName(fundName || ""))
+    || state.securities.find((s) => loose(s.name) === target);
   return match ? match.id : "";
 }
 
@@ -346,7 +354,9 @@ function costRowsFromFichaMensal(fm, securityId, accountId, date) {
       source: "BPI Ficha Mensal (Data Hub import)", report_date: date,
     });
   };
-  push("TER", "Management", "Annual", c.management_fee_pct);
+  // The Ficha states the MANAGEMENT fee - it is not the all-in TER, so it
+  // is not labelled "TER" (it used to be, which misstated the cost).
+  push("Management Fee", "Management", "Annual", c.management_fee_pct);
   push("Depositary Fee", "Management", "Annual", c.depositary_fee_pct);
   push("Subscription Fee", "Trading", "One-off", c.subscription_fee_pct);
   push("Redemption Fee", "Trading", "One-off", c.redemption_fee_pct);
@@ -588,6 +598,11 @@ async function loadCostsToDatabase(groupKey) {
 
     let securityId = securitySelect.value;
     if (!securityId) {
+      if (!window.confirm(`No existing security was picked for "${group.fundName}". This will CREATE a new security with that name.\n\nIf the fund is already in your Securities (e.g. under a slightly different name), press Cancel and pick it from the list instead.`)) {
+        btn.disabled = false;
+        statusEl.textContent = "Cancelled - pick the existing security above.";
+        return;
+      }
       securityId = await findOrCreateSecurity({ name: group.fundName, type: "Fund", currency: "EUR" }, state.securities);
     }
 
