@@ -8,11 +8,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="css/theme.css?v=cf376d7820">
-<link rel="stylesheet" href="css/layout.css?v=cf376d7820">
-<link rel="stylesheet" href="css/components.css?v=cf376d7820">
-<link rel="stylesheet" href="css/data-hub.css?v=cf376d7820">
-<meta name="app-build" content="cf376d7820">
+<link rel="stylesheet" href="css/theme.css?v=02a52620a2">
+<link rel="stylesheet" href="css/layout.css?v=02a52620a2">
+<link rel="stylesheet" href="css/components.css?v=02a52620a2">
+<link rel="stylesheet" href="css/freshness.css?v=02a52620a2">
+<link rel="stylesheet" href="css/data-hub.css?v=02a52620a2">
+<meta name="app-build" content="02a52620a2">
 </head>
 <body>
 <div id="app">
@@ -72,6 +73,21 @@
         <div class="t212-review-table-scroll">
           <table class="t212-review-table" id="benchmark-tracking-table"></table>
         </div>
+      </section>
+
+      <!-- ============ Data freshness ============
+           Moved here from the Simulator (D11): how fresh each automated
+           market-data input is, with manual refresh when signed in.
+           See js/data-freshness.js. -->
+      <section class="card glass" id="freshness-card">
+        <div class="card-header fresh-header">
+          <div class="card-header-title"><h2 class="section-title">Data freshness</h2></div>
+          <span class="fresh-badge" id="freshness-badge"></span>
+        </div>
+        <p class="section-hint">Every automated input with the date it was last updated.</p>
+        <div id="freshness-body"><p class="section-hint">Loading…</p></div>
+        <div class="fresh-actions" id="freshness-actions"></div>
+        <p class="fresh-note" id="freshness-msg"></p>
       </section>
 
       <!-- ============ Trading 212 sync ============
@@ -314,31 +330,31 @@
   </div>
 </div>
 
-<script src="js/version.js?v=cf376d7820"></script>
-<script src="vendor/supabase-js-2.120.0.umd.js?v=cf376d7820"></script>
-<script src="js/supabaseConfig.js?v=cf376d7820"></script>
-<script src="js/supabaseClient.js?v=cf376d7820"></script>
+<script src="js/version.js?v=02a52620a2"></script>
+<script src="vendor/supabase-js-2.120.0.umd.js?v=02a52620a2"></script>
+<script src="js/supabaseConfig.js?v=02a52620a2"></script>
+<script src="js/supabaseClient.js?v=02a52620a2"></script>
 
-<script src="js/utils.js?v=cf376d7820"></script>
-<script src="js/calculations.js?v=cf376d7820"></script>
-<script src="js/shell.js?v=cf376d7820"></script>
-<script src="js/auth.js?v=cf376d7820"></script>
-<script src="js/db.js?v=cf376d7820"></script>
+<script src="js/utils.js?v=02a52620a2"></script>
+<script src="js/calculations.js?v=02a52620a2"></script>
+<script src="js/shell.js?v=02a52620a2"></script>
+<script src="js/auth.js?v=02a52620a2"></script>
+<script src="js/db.js?v=02a52620a2"></script>
 <!-- Only for getPortfolioDataAuto() - the ONE canonical "what does the
      user currently hold" definition every other page already uses
      (Overview, Portfolio Detail, Performance). Update Portfolio's own
      held-security check reuses it rather than re-deriving holdings
      from transactions/valuations a second, possibly-diverging way. -->
-<script src="js/analytics.js?v=cf376d7820"></script>
+<script src="js/analytics.js?v=02a52620a2"></script>
 
-<script src="js/importer/field.js?v=cf376d7820"></script>
-<script src="js/importer/numbers.js?v=cf376d7820"></script>
-<script src="js/importer/pdfReader.js?v=cf376d7820"></script>
-<script src="js/importer/classifier.js?v=cf376d7820"></script>
-<script src="js/importer/monthlyFactsheetParser.js?v=cf376d7820"></script>
-<script src="js/importer/holdingsReportParser.js?v=cf376d7820"></script>
-<script src="js/importer/consolidate.js?v=cf376d7820"></script>
-<script src="js/importer/geoClassifier.js?v=cf376d7820"></script>
+<script src="js/importer/field.js?v=02a52620a2"></script>
+<script src="js/importer/numbers.js?v=02a52620a2"></script>
+<script src="js/importer/pdfReader.js?v=02a52620a2"></script>
+<script src="js/importer/classifier.js?v=02a52620a2"></script>
+<script src="js/importer/monthlyFactsheetParser.js?v=02a52620a2"></script>
+<script src="js/importer/holdingsReportParser.js?v=02a52620a2"></script>
+<script src="js/importer/consolidate.js?v=02a52620a2"></script>
+<script src="js/importer/geoClassifier.js?v=02a52620a2"></script>
 
 <!-- Tesseract.js - OCR runs fully client-side (WASM + Web Worker), same
      "loaded from a CDN, but the actual USER DATA never leaves the
@@ -347,7 +363,8 @@
      is never sent anywhere. See js/data-hub.js's runBpiScreenshotOcr()
      for the one place this global is actually called. -->
 
-<script src="js/broker-sync.js?v=cf376d7820"></script>
-<script src="js/data-hub.js?v=cf376d7820"></script>
+<script src="js/data-freshness.js?v=02a52620a2"></script>
+<script src="js/broker-sync.js?v=02a52620a2"></script>
+<script src="js/data-hub.js?v=02a52620a2"></script>
 </body>
 </html>

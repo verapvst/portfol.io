@@ -14,7 +14,6 @@
    shows the date it was last updated.
    ============================================================ */
 
-const FRESHNESS_LIMIT_DAYS = { "US Treasury yield": 4, "Benchmark": 10, "ETF prices": 4, "US inflation": 60, "Fund facts": 60 };
 const TREASURY_BUCKETS = [
   { key: "3month", label: "3 months", group: "Short" },
   { key: "2year", label: "2 years", group: "Short" },
@@ -34,7 +33,6 @@ const state = {
   brokers: [],
   rates: {},
   inflation: null,
-  fresh: [],
   priceCache: new Map(),
   lastRun: null,
 };
@@ -60,12 +58,10 @@ const eur = (v) => (v == null || !Number.isFinite(v) ? "—" : fmtEUR(v));
 
 async function loadMarketData() {
   const db = window.db;
-  const [freshRes, cpiRes, ...rateRes] = await Promise.all([
-    db.from("market_data_freshness").select("*"),
+  const [cpiRes, ...rateRes] = await Promise.all([
     db.from("inflation_rates").select("date, value").eq("series", "cpi_us").order("date", { ascending: false }).limit(14),
     ...TREASURY_BUCKETS.map((b) => db.from("risk_free_rates").select("date, rate_pct, fetched_at").eq("maturity", b.key).order("date", { ascending: false }).limit(1)),
   ]);
-  state.fresh = freshRes.error ? [] : freshRes.data || [];
   state.rates = {};
   TREASURY_BUCKETS.forEach((b, i) => {
     const row = rateRes[i].data?.[0];
@@ -120,85 +116,14 @@ async function loadPriceHistory(securityId) {
 
 /* ---------- Freshness + rates + outlook (public) ---------- */
 
-function freshnessLimit(dataset) {
-  const key = Object.keys(FRESHNESS_LIMIT_DAYS).find((k) => dataset.startsWith(k));
-  return key ? FRESHNESS_LIMIT_DAYS[key] : 7;
-}
-
-function renderFreshness() {
-  const wantedMissing = ["ETF prices", "US inflation (CPI)"].filter((d) => !state.fresh.some((f) => f.dataset === d));
-  const rows = [...state.fresh];
-  let staleCount = 0;
-  const html = rows.sort((a, b) => a.dataset.localeCompare(b.dataset)).map((f) => {
-    const age = daysSince(f.latest_date);
-    const limit = freshnessLimit(f.dataset);
-    const status = age == null ? "none" : age <= limit ? "fresh" : "stale";
-    if (status !== "fresh") staleCount++;
-    return `
-      <div class="sim-fresh-row is-${status}">
-        <span class="sim-fresh-name">${esc(f.dataset)}</span>
-        <span class="sim-fresh-date">${fmtDay(f.latest_date)}${age != null ? ` <small>(${age === 0 ? "today" : `${age}d ago`})</small>` : ""}</span>
-        <span class="sim-dot"></span>
-      </div>`;
-  }).join("") + wantedMissing.map((d) => `
-      <div class="sim-fresh-row is-none"><span class="sim-fresh-name">${esc(d)}</span><span class="sim-fresh-date">no data yet</span><span class="sim-dot"></span></div>`).join("");
-  staleCount += wantedMissing.length;
-
-  $("sim-fresh-body").innerHTML = html || `<p class="sim-empty">No freshness information available.</p>`;
-  const badge = $("sim-fresh-badge");
-  badge.textContent = staleCount ? `${staleCount} input${staleCount === 1 ? "" : "s"} out of date` : "All inputs fresh";
-  badge.className = `sim-badge ${staleCount ? "is-warn" : "is-ok"}`;
-
-  const actions = $("sim-fresh-actions");
-  if (!state.signedIn) { actions.innerHTML = ""; return; }
-  actions.innerHTML = `
-    <button type="button" class="sim-btn" id="sim-refresh-yields">Refresh Treasury yields</button>
-    <button type="button" class="sim-btn" id="sim-refresh-cpi">Refresh inflation</button>`;
-  $("sim-refresh-yields").addEventListener("click", refreshYields);
-  $("sim-refresh-cpi").addEventListener("click", () => refreshFunction("fetch-inflation", {}, "Inflation", ""));
-}
-
-async function refreshFunction(name, body, label, slowNote) {
-  const msg = $("sim-fresh-msg");
-  msg.className = "sim-note";
-  msg.textContent = `Refreshing ${label}… ${slowNote}`;
-  document.querySelectorAll("#sim-fresh-actions .sim-btn").forEach((b) => { b.disabled = true; });
+/** One line only: the full per-input freshness table lives on the Data Hub (D11). */
+async function renderFreshnessNote() {
+  const note = $("sim-fresh-note");
   try {
-    const { data, error } = await window.db.functions.invoke(name, { body });
-    if (error) throw error;
-    if (data?.error) throw new Error(data.error);
-    await loadMarketData();
-    renderFreshness();
-    msg.textContent = `${label} refreshed.`;
-  } catch (err) {
-    msg.className = "sim-note is-error";
-    msg.textContent = `Couldn't refresh ${label}: ${err.message || err}. (The edge function may not be deployed yet.)`;
-    document.querySelectorAll("#sim-fresh-actions .sim-btn").forEach((b) => { b.disabled = false; });
-  }
-}
-
-/** One request per maturity: a single request for all five exceeds the Edge
-    Function compute limit, and the data provider also rate-limits per minute. */
-async function refreshYields() {
-  const msg = $("sim-fresh-msg");
-  msg.className = "sim-note";
-  document.querySelectorAll("#sim-fresh-actions .sim-btn").forEach((b) => { b.disabled = true; });
-  const failed = [];
-  for (let i = 0; i < TREASURY_BUCKETS.length; i++) {
-    const b = TREASURY_BUCKETS[i];
-    msg.textContent = `Refreshing Treasury yields: ${b.label} (${i + 1} of ${TREASURY_BUCKETS.length})… the data provider limits calls per minute, so this takes about a minute.`;
-    try {
-      const { data, error } = await window.db.functions.invoke("fetch-risk-free-rate", { body: { maturities: [b.key] } });
-      if (error) throw error;
-      const r = data?.results?.[0];
-      if (r && r.status !== "ok") throw new Error(r.error || r.status);
-    } catch (err) { failed.push(`${b.label}: ${err.message || err}`); }
-    if (i < TREASURY_BUCKETS.length - 1) await new Promise((res) => setTimeout(res, 13000));
-  }
-  await loadMarketData();
-  renderFreshness();
-  $("sim-fresh-msg").className = failed.length ? "sim-note is-error" : "sim-note";
-  $("sim-fresh-msg").textContent = failed.length ? `Some yields couldn't be refreshed - ${failed.join("; ")}` : "Treasury yields refreshed.";
+    const f = await window.DataFreshness.summary();
+    note.className = `sim-note${f.stale ? " is-error" : ""}`;
+    note.innerHTML = `${esc(f.text)} <a href="data-hub.html">Details in Data Hub</a>`;
+  } catch (err) { note.textContent = ""; }
 }
 
 /* ---------- Trade ticket ---------- */
@@ -615,7 +540,7 @@ async function loadPage() {
   state.signedIn = !!currentUser();
   if (!window.db) {
     const msg = `<p class="sim-empty">${window.dbUnavailableReason || 'The database is unavailable.'}</p>`;
-    $("sim-fresh-body").innerHTML = msg;
+    $("sim-fresh-note").innerHTML = msg;
     $("timing-body").innerHTML = msg;
     return;
   }
@@ -623,10 +548,10 @@ async function loadPage() {
     await loadMarketData();
     if (state.signedIn) await loadPrivateData();
   } catch (err) {
-    $("sim-fresh-msg").className = "sim-note is-error";
-    $("sim-fresh-msg").textContent = err.message || String(err);
+    $("sim-fresh-note").className = "sim-note is-error";
+    $("sim-fresh-note").textContent = err.message || String(err);
   }
-  renderFreshness();
+  renderFreshnessNote();
   renderTicket();
   if (window.TopUpTools) window.TopUpTools.init({ signedIn: state.signedIn });
 }

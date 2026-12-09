@@ -8,11 +8,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="css/theme.css?v=cf376d7820">
-<link rel="stylesheet" href="css/layout.css?v=cf376d7820">
-<link rel="stylesheet" href="css/components.css?v=cf376d7820">
-<link rel="stylesheet" href="css/simulator.css?v=cf376d7820">
-<meta name="app-build" content="cf376d7820">
+<link rel="stylesheet" href="css/theme.css?v=02a52620a2">
+<link rel="stylesheet" href="css/layout.css?v=02a52620a2">
+<link rel="stylesheet" href="css/components.css?v=02a52620a2">
+<link rel="stylesheet" href="css/simulator.css?v=02a52620a2">
+<meta name="app-build" content="02a52620a2">
 </head>
 <body>
 <div id="app">
@@ -21,22 +21,12 @@
     <header id="topbar" class="topbar"></header>
 
     <!-- The Simulator answers "what would this trade do to MY portfolio?".
-         Everything it uses carries the date it was last updated, and the
-         top card says plainly how fresh each input is. Market facts
-         (yields, outlook) are public; the trade ticket and the guided
-         recommendation need the private portfolio, so visitors see one
+         Every input carries the date it was last updated (the one-line
+         note below summarises it; the full table is on the Data Hub). The
+         trade ticket needs the private portfolio, so visitors see one
          lock there. -->
 
-    <section class="card glass" id="sim-fresh-card">
-      <div class="card-header sim-header">
-        <div class="card-header-title"><h2 class="section-title">Data freshness</h2></div>
-        <span class="sim-badge" id="sim-fresh-badge"></span>
-      </div>
-      <p class="section-hint">Every number below comes from an input listed here, with the date it was last updated.</p>
-      <div id="sim-fresh-body"><p class="sim-empty">Loading…</p></div>
-      <div class="sim-actions" id="sim-fresh-actions"></div>
-      <p class="sim-note" id="sim-fresh-msg"></p>
-    </section>
+    <p class="sim-note" id="sim-fresh-note"></p>
 
     <section class="card glass" id="sim-ticket-card">
       <div class="card-header"><div class="card-header-title"><h2 class="section-title">Simulate a trade</h2></div></div>
@@ -65,21 +55,22 @@
 
 </div>
 
-<script src="js/version.js?v=cf376d7820"></script>
-<script src="vendor/supabase-js-2.120.0.umd.js?v=cf376d7820"></script>
-<script src="js/supabaseConfig.js?v=cf376d7820"></script>
-<script src="js/supabaseClient.js?v=cf376d7820"></script>
+<script src="js/version.js?v=02a52620a2"></script>
+<script src="vendor/supabase-js-2.120.0.umd.js?v=02a52620a2"></script>
+<script src="js/supabaseConfig.js?v=02a52620a2"></script>
+<script src="js/supabaseClient.js?v=02a52620a2"></script>
 
-<script src="js/utils.js?v=cf376d7820"></script>
-<script src="js/calculations.js?v=cf376d7820"></script>
+<script src="js/utils.js?v=02a52620a2"></script>
+<script src="js/calculations.js?v=02a52620a2"></script>
 
-<script src="js/shell.js?v=cf376d7820"></script>
-<script src="js/auth.js?v=cf376d7820"></script>
-<script src="js/db.js?v=cf376d7820"></script>
-<script src="js/analytics.js?v=cf376d7820"></script>
-<script src="js/simulator-engine.js?v=cf376d7820"></script>
-<script src="js/simulator.js?v=cf376d7820"></script>
-<script src="js/timing-engine.js?v=cf376d7820"></script>
-<script src="js/timing.js?v=cf376d7820"></script>
+<script src="js/shell.js?v=02a52620a2"></script>
+<script src="js/auth.js?v=02a52620a2"></script>
+<script src="js/db.js?v=02a52620a2"></script>
+<script src="js/analytics.js?v=02a52620a2"></script>
+<script src="js/simulator-engine.js?v=02a52620a2"></script>
+<script src="js/data-freshness.js?v=02a52620a2"></script>
+<script src="js/simulator.js?v=02a52620a2"></script>
+<script src="js/timing-engine.js?v=02a52620a2"></script>
+<script src="js/timing.js?v=02a52620a2"></script>
 </body>
 </html>

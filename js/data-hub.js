@@ -1958,8 +1958,10 @@ function init() {
   renderBenchmarkTrackingCard().catch((err) => console.warn("Benchmark tracking card unavailable:", err));
 
   if (window.BrokerSync) window.BrokerSync.refresh();
+  if (window.DataFreshness) window.DataFreshness.render();
   onAuthChange(() => {
     if (window.BrokerSync) window.BrokerSync.refresh();
+    if (window.DataFreshness) window.DataFreshness.render();
     loadDbContext().then(renderGroups);
     renderBenchmarkTrackingCard().catch((err) => console.warn("Benchmark tracking card unavailable:", err));
   }, { initial: true });
