@@ -36,4 +36,9 @@ await t("guard: exactly one outbound request, a plain GET; no POST/PUT/DELETE to
   assert.ok(/method:\s*"GET"/.test(src));
   assert.ok(!/method:\s*"(POST|PUT|PATCH|DELETE)"/.test(src));
 });
+await t("per-fund check: body source_ids narrows the sources, and results carry source_id", () => {
+  const src = fs.readFileSync(path.join(here, "../supabase/functions/fetch-bpi-documents/index.ts"), "utf8");
+  assert.ok(/source_ids/.test(src) && /only\.includes\(s\.id\)/.test(src));
+  assert.equal((src.match(/source_id: s\.id, kind/g) || []).length, 2);
+});
 console.log(`bpi-documents: ${n} tests passed`);

@@ -54,9 +54,13 @@ Deno.serve(async (req) => {
     callerUserId = u.user.id;
   }
 
+  // Optional body { source_ids: [...] }: check only those documents (the Data Hub's per-fund button).
+  let only: string[] | null = null;
+  try { const b = await req.json(); if (Array.isArray(b?.source_ids)) only = b.source_ids.map(String); } catch { /* no body: check everything */ }
+
   const { data: sources, error } = await db.from("document_sources").select("*, portfolios!inner(user_id)").eq("active", true);
   if (error) return json({ error: error.message }, 500);
-  const mine = (sources || []).filter((s: any) => !callerUserId || s.portfolios.user_id === callerUserId);
+  const mine = (sources || []).filter((s: any) => (!callerUserId || s.portfolios.user_id === callerUserId) && (!only || only.includes(s.id)));
 
   const results: any[] = [];
   for (const s of mine) {
@@ -79,11 +83,11 @@ Deno.serve(async (req) => {
         last_checked_at: now, last_status: outcome, last_error: null,
         ...(outcome === "new" ? { last_changed_at: now } : {}),
       }).eq("id", s.id);
-      results.push({ kind: s.kind, url: s.url.split("documentName=")[1] ?? s.url, outcome, filename });
+      results.push({ source_id: s.id, kind: s.kind, url: s.url.split("documentName=")[1] ?? s.url, outcome, filename });
     } catch (err) {
       const msg = String((err as any)?.message || err);
       await db.from("document_sources").update({ last_checked_at: now, last_status: "failed", last_error: msg }).eq("id", s.id);
-      results.push({ kind: s.kind, url: s.url, outcome: "failed", error: msg });
+      results.push({ source_id: s.id, kind: s.kind, url: s.url, outcome: "failed", error: msg });
     }
   }
   return json({ checked: mine.length, new: results.filter((r) => r.outcome === "new").length, failed: results.filter((r) => r.outcome === "failed").length, results });

@@ -770,3 +770,5 @@
 }
 .dh-link:hover { text-decoration-color: currentColor; }
 #bpi-documents .dh-actions .val-form-cancel { flex: 0 0 auto; width: auto; padding-left: var(--sp-6); padding-right: var(--sp-6); }
+.dh-fund + .dh-fund { margin-top: var(--sp-5); }
+.dh-fund-name { margin: var(--sp-2) 0 var(--sp-1); font-size: 15px; font-weight: 500; color: var(--ink); }

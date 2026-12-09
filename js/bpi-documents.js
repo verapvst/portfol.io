@@ -15,6 +15,8 @@ const BpiDocuments = (() => {
   const KIND = { ficha_mensal: "Monthly factsheet", carteira_detalhada: "Detailed portfolio" };
   let rows = [];     // [{ source, doc }] doc = newest non-superseded or null
   let busy = false;
+  let names = {};    // security_id -> name
+  const msgs = {};   // group key -> last message (survives re-render)
 
   /** PostgREST returns bytea as "\x<hex>". */
   function hexToBytes(s) {
@@ -37,6 +39,12 @@ const BpiDocuments = (() => {
     const { data: sources, error } = await window.db.from("document_sources").select("*").eq("active", true).order("created_at");
     if (error) throw error;
     if (!sources.length) return [];
+    const secIds = [...new Set(sources.map((x) => x.security_id).filter(Boolean))];
+    names = {};
+    if (secIds.length) {
+      const { data: secs } = await window.db.from("securities").select("id, name").in("id", secIds);
+      (secs || []).forEach((x) => { names[x.id] = x.name; });
+    }
     const { data: docs, error: e2 } = await window.db.from("fetched_documents")
       .select("id, source_id, sha256, byte_size, filename, status, fetched_at, reviewed_at")
       .in("source_id", sources.map((s) => s.id)).neq("status", "superseded").order("fetched_at", { ascending: false });
@@ -51,47 +59,62 @@ const BpiDocuments = (() => {
     return { tone: "ok", text: "Reviewed", sub: "" };
   }
 
+  /** One block per fund (security); documents without a linked security share one block. */
+  function groups() {
+    const map = new Map();
+    for (const r of rows) {
+      const key = r.source.security_id || "none";
+      if (!map.has(key)) map.set(key, { key, name: names[key] || (key === "none" ? "BPI fund" : "Fund"), rows: [] });
+      map.get(key).rows.push(r);
+    }
+    return [...map.values()];
+  }
+
   function render() {
     const root = $("bpi-documents");
     if (!root) return;
     if (!rows.length) { root.hidden = true; root.innerHTML = ""; return; }
     root.hidden = false;
-    const fresh = rows.filter((r) => r.doc && r.doc.status === "new");
-    const lines = rows.map((r) => {
-      const st = stateOf(r), pub = publishedFrom(r.doc && r.doc.filename);
-      return `<div class="dh-kv">
-        <span>${esc(KIND[r.source.kind] || r.source.kind)}${r.source.share_class ? ` <small>${esc(r.source.share_class)}</small>` : ""}</span>
-        <b><span class="dh-state is-${st.tone === "warn" ? "warn" : st.tone === "ok" ? "ok" : "idle"}"><span class="dh-dot"></span>${esc(st.text)}</span>
-          ${pub ? `<small> · published ${esc(day(pub))}</small>` : ""}
-          ${st.sub ? `<br><small>${esc(st.sub)}</small>` : ""}
-          ${r.doc ? ` <button type="button" class="dh-link" data-open-doc="${esc(r.doc.id)}">Open in import</button>` : ""}</b>
+    root.innerHTML = `<p class="dh-subhead">Documents from BPI</p>` + groups().map((g) => {
+      const fresh = g.rows.filter((r) => r.doc && r.doc.status === "new");
+      const lastCheck = g.rows.map((r) => r.source.last_checked_at).filter(Boolean).sort().pop();
+      const lines = g.rows.map((r) => {
+        const st = stateOf(r), pub = publishedFrom(r.doc && r.doc.filename);
+        return `<div class="dh-kv">
+          <span>${esc(KIND[r.source.kind] || r.source.kind)}${r.source.share_class ? ` <small>${esc(r.source.share_class)}</small>` : ""}</span>
+          <b><span class="dh-state is-${st.tone}"><span class="dh-dot"></span>${esc(st.text)}</span>
+            ${pub ? `<small> · published ${esc(day(pub))}</small>` : ""}
+            ${st.sub ? `<br><small>${esc(st.sub)}</small>` : ""}
+            ${r.doc ? ` <button type="button" class="dh-link" data-open-doc="${esc(r.doc.id)}">Open in import</button>` : ""}</b>
+        </div>`;
+      }).join("");
+      return `<div class="dh-fund" data-group="${esc(g.key)}">
+        <p class="dh-fund-name">${esc(g.name)}</p>
+        ${lines}
+        <div class="dh-actions" style="margin-top:var(--sp-3)">
+          ${fresh.length ? `<button type="button" class="val-form-submit" data-review="${esc(g.key)}">Review ${fresh.length} new document${fresh.length > 1 ? "s" : ""}</button>` : ""}
+          <button type="button" class="val-form-cancel" data-check="${esc(g.key)}">Check for new version</button>
+          <span class="section-hint" data-msg="${esc(g.key)}">${esc(msgs[g.key] || `Last checked ${when(lastCheck)}. Nothing is saved until you confirm in the import screen.`)}</span>
+        </div>
       </div>`;
     }).join("");
-    const lastCheck = rows.map((r) => r.source.last_checked_at).filter(Boolean).sort().pop();
-    root.innerHTML = `
-      <p class="dh-subhead">Documents from BPI</p>
-      ${lines}
-      <div class="dh-actions" style="margin-top:var(--sp-3)">
-        ${fresh.length ? `<button type="button" class="val-form-submit" id="bpi-docs-review">Review ${fresh.length} new document${fresh.length > 1 ? "s" : ""}</button>` : ""}
-        <button type="button" class="val-form-cancel" id="bpi-docs-check">Check for new versions</button>
-        <span class="section-hint" id="bpi-docs-msg">Last checked ${esc(when(lastCheck))}. Nothing is saved until you confirm in the import screen.</span>
-      </div>`;
-    const rev = $("bpi-docs-review");
-    if (rev) // A fund's factsheet and portfolio are reviewed together (the import screen pairs them
-    // by fund and month), so open every current document, not only the new ones.
-    rev.addEventListener("click", () => openDocs(rows.filter((r) => r.doc).map((r) => r.doc)));
-    $("bpi-docs-check").addEventListener("click", checkNow);
+    root.querySelectorAll("[data-review]").forEach((b) => b.addEventListener("click", () => openDocs(groupDocs(b.dataset.review), b.dataset.review)));
+    root.querySelectorAll("[data-check]").forEach((b) => b.addEventListener("click", () => checkGroup(b.dataset.check)));
     root.querySelectorAll("[data-open-doc]").forEach((b) => b.addEventListener("click", () => {
       const r = rows.find((x) => x.doc && x.doc.id === b.dataset.openDoc);
-      if (r) openDocs([r.doc]);
+      if (r) openDocs([r.doc], null);
     }));
   }
 
-  /** Download each stored PDF and give it to the existing import pipeline. */
-  async function openDocs(docs) {
+  // A fund's factsheet and portfolio are reviewed together (the import screen pairs them
+  // by fund and month), so open every current document of the fund, not only the new ones.
+  const groupDocs = (key) => groups().find((g) => g.key === key).rows.filter((r) => r.doc).map((r) => r.doc);
+  const say = (key, text) => { msgs[key] = text; const m = document.querySelector(`[data-msg="${key}"]`); if (m) m.textContent = text; };
+
+  /** Give the stored PDFs to the existing import pipeline. */
+  async function openDocs(docs, key) {
     if (busy || !docs.length || typeof window.handleFiles !== "function") return;
     busy = true;
-    const msg = $("bpi-docs-msg");
     try {
       const files = [];
       for (const d of docs) {
@@ -106,46 +129,55 @@ const BpiDocuments = (() => {
       if (ids.length) {
         await window.db.from("fetched_documents").update({ status: "reviewed", reviewed_at: new Date().toISOString() }).in("id", ids);
       }
-      const dz = $("processing-list"); if (dz) dz.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (key) msgs[key] = "Opened in the import screen below - check it and press Load to Database.";
+      const pl = $("processing-list"); if (pl) pl.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
-      if (msg) msg.textContent = `Couldn't open the document: ${err.message || err}`;
+      if (key) msgs[key] = `Couldn't open the document: ${err.message || err}`;
     } finally {
       busy = false;
-      refresh(msg && msg.textContent.startsWith("Couldn't") ? msg.textContent : null);
+      await refresh();
     }
   }
 
-  async function checkNow() {
+  /** Per-fund check: nothing newer -> says so and does nothing; newer -> opens it ready to load. */
+  async function checkGroup(key) {
     if (busy) return;
+    const g = groups().find((x) => x.key === key);
+    if (!g) return;
     busy = true;
-    const btn = $("bpi-docs-check"), msg = $("bpi-docs-msg");
-    btn.disabled = true; msg.textContent = "Checking BPI…";
-    let text;
+    const btn = document.querySelector(`[data-check="${key}"]`);
+    if (btn) btn.disabled = true;
+    say(key, "Checking BPI…");
+    let found = false;
     try {
-      const { data, error } = await window.db.functions.invoke("fetch-bpi-documents", { body: {} });
+      const { data, error } = await window.db.functions.invoke("fetch-bpi-documents", { body: { source_ids: g.rows.map((r) => r.source.id) } });
       if (error) {
         let detail = error.message;
         try { const j = await error.context.json(); detail = j.error || detail; } catch (_) { /* keep message */ }
         throw new Error(detail);
       }
-      text = data.failed ? `${data.failed} of ${data.checked} downloads failed (details above).`
-        : data.new ? `${data.new} new document${data.new > 1 ? "s" : ""} found.` : "Up to date - BPI has nothing newer.";
+      if (data.failed) msgs[key] = `Check failed for ${data.failed} of ${data.checked} document(s) - see the details above.`;
+      else if (data.new) { found = true; msgs[key] = `New version found (${data.new} document${data.new > 1 ? "s" : ""}).`; }
+      else {
+        const pubs = g.rows.map((r) => publishedFrom(r.doc && r.doc.filename)).filter(Boolean).sort();
+        msgs[key] = `Already the latest version${pubs.length ? ` (published ${day(pubs[pubs.length - 1])})` : ""}. Nothing changed.`;
+      }
     } catch (err) {
-      text = `Check failed: ${err.message || err}`;
+      msgs[key] = `Check failed: ${err.message || err}`;
     } finally {
       busy = false;
-      refresh(text);
     }
+    await refresh();
+    if (found) await openDocs(groupDocs(key), key);
   }
 
-  async function refresh(keepMsg) {
+  async function refresh() {
     const root = $("bpi-documents");
     if (!root) return;
     if (!window.db || !window.currentUser || !window.currentUser()) { rows = []; render(); return; }
     try {
       rows = await load();
       render();
-      if (keepMsg && $("bpi-docs-msg")) $("bpi-docs-msg").textContent = keepMsg;
     } catch (err) {
       // Tables not created yet (migration 0047 not run): stay out of the way.
       rows = []; render();
