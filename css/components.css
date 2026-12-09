@@ -791,7 +791,7 @@ th[data-info]:focus-visible {
 #worldmap { width: 100%; height: auto; display: block; }
 .geo-legend-row { cursor: default; }
 .country-shape { transition: filter 0.15s ease; cursor: default; }
-.country-shape polygon { transition: opacity 0.15s ease; }
+.country-shape path { transition: opacity 0.15s ease; }
 .country-shape:hover, .country-shape.is-highlighted { filter: brightness(1.18); }
 
 .map-tooltip {

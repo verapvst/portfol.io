@@ -461,15 +461,18 @@ async function loadWorldCountries() {
  */
 async function renderWorldMap(container, exposureData) {
   const width = container.clientWidth || 640;
-  const height = Math.round(width * 0.52);
 
-  const countries = await loadWorldCountries();
+  // Antarctica carries no exposure and would only waste a band of empty
+  // map under the continents - left out, and the map is cropped to the
+  // remaining land so it fills its card.
+  const allCountries = await loadWorldCountries();
+  const countries = { type: "FeatureCollection", features: allCountries.features.filter((f) => f.id !== "010") };
 
   const byCode = new Map(exposureData.map((d) => [d.code, d]));
   const maxPct = Math.max(...exposureData.map((d) => d.pct));
 
-  const projection = d3.geoNaturalEarth1().fitSize([width, height], countries);
-  const path = d3.geoPath(projection);
+  const projection = d3.geoNaturalEarth1().fitWidth(width, countries);
+  const height = Math.ceil(d3.geoPath(projection).bounds(countries)[1][1]) + 2;
 
   // sqrt curve so mid values still read, not just the single largest one.
   const intensityOf = (pct) => Math.sqrt(pct / maxPct);
@@ -479,10 +482,12 @@ async function renderWorldMap(container, exposureData) {
   // canvas.getImageData() read of the whole buffer afterwards turns
   // "which country is under this hex" into an O(1) array lookup instead
   // of thousands of individual d3.geoContains point-in-polygon tests. ----
+  const K = 2; // raster at 2x so coastlines are sampled finely
   const raster = document.createElement("canvas");
-  raster.width = width;
-  raster.height = height;
+  raster.width = width * K;
+  raster.height = height * K;
   const rctx = raster.getContext("2d", { willReadFrequently: true });
+  rctx.scale(K, K);
   const canvasPath = d3.geoPath(projection, rctx);
   countries.features.forEach((f, i) => {
     const idx = i + 1; // 0 stays reserved for "no country" (ocean)
@@ -491,43 +496,50 @@ async function renderWorldMap(container, exposureData) {
     canvasPath(f);
     rctx.fill();
   });
-  const pixels = rctx.getImageData(0, 0, width, height).data;
-  // Canvas antialiases every fill(), so pixels right at a country's
-  // coastline/border blend two encoded colours together and decode to
-  // an index that matches no real feature - out-of-range results are
-  // just treated as "no country" (a handful of edge hexes go missing
-  // right at coastlines, not a real data problem).
+  const rw = width * K, rh = height * K;
+  const pixels = rctx.getImageData(0, 0, rw, rh).data;
+  // Canvas antialiases every fill(), so pixels right at a coastline or
+  // border blend two encoded colours into a bogus index. A single sample
+  // can therefore be wrong - countryAt only reports a country when the
+  // pixel is fully opaque, and the dot sampler below takes a majority
+  // vote over several points so a stray blended pixel never decides.
   const countryAt = (x, y) => {
-    const px = Math.round(x), py = Math.round(y);
-    if (px < 0 || py < 0 || px >= width || py >= height) return -1;
-    const o = (py * width + px) * 4;
-    const idx = (pixels[o] << 16) | (pixels[o + 1] << 8) | pixels[o + 2];
-    const featureIdx = idx - 1;
+    const px = Math.round(x * K), py = Math.round(y * K);
+    if (px < 0 || py < 0 || px >= rw || py >= rh) return -1;
+    const o = (py * rw + px) * 4;
+    if (pixels[o + 3] !== 255) return -1;
+    const featureIdx = ((pixels[o] << 16) | (pixels[o + 1] << 8) | pixels[o + 2]) - 1;
     return featureIdx >= 0 && featureIdx < countries.features.length ? featureIdx : -1;
   };
 
-  // ---- 2. Pointy-top hex grid over the whole canvas, small enough to
-  // read as a texture rather than individual cells (~155 hexes across
-  // the width - bumped up from 120, a finer/smaller-hex texture per the
-  // app owner's own request, 2026-08-28). ----
-  const hexR = Math.max(2.6, width / 155);
-  const hexDrawR = hexR * 0.8; // slightly smaller than the tiling pitch, for a visible gap between hexes
-  const colSpacing = Math.sqrt(3) * hexR;
-  const rowSpacing = 1.5 * hexR;
-  const hexPoints = Array.from({ length: 6 }, (_, i) => {
-    const a = (Math.PI / 180) * (60 * i - 90);
-    return `${(hexDrawR * Math.cos(a)).toFixed(2)},${(hexDrawR * Math.sin(a)).toFixed(2)}`;
-  }).join(" ");
+  // ---- 2. Uniform dot grid: equal-size round dots on a hex-packed
+  // lattice (every row offset by half a step) - the same dot, same size,
+  // everywhere; only colour changes. Each dot samples 5 points around its
+  // centre and takes the majority country, so coastlines come out clean
+  // and even instead of ragged. ----
+  const step = Math.max(3, width / 170);
+  const dotR = step * 0.38;
+  const rowStep = step * 0.866;
+  const off = step * 0.28;
+  const samples = [[0, 0], [-off, -off], [off, -off], [-off, off], [off, off]];
+  const dotPath = (x, y) =>
+    `M${(x - dotR).toFixed(1)},${y.toFixed(1)}a${dotR.toFixed(2)},${dotR.toFixed(2)} 0 1,0 ${(2 * dotR).toFixed(2)},0a${dotR.toFixed(2)},${dotR.toFixed(2)} 0 1,0 ${(-2 * dotR).toFixed(2)},0`;
 
   const hexesByCountry = new Map(); // country feature index -> [[x,y], ...]
   let row = 0;
-  for (let cy = hexR; cy < height + hexR; cy += rowSpacing) {
-    const xOffset = row % 2 === 1 ? colSpacing / 2 : 0;
-    for (let cx = xOffset + colSpacing / 2; cx < width + colSpacing; cx += colSpacing) {
-      const countryIdx = countryAt(cx, cy);
-      if (countryIdx === -1) continue; // ocean - no hex drawn
-      if (!hexesByCountry.has(countryIdx)) hexesByCountry.set(countryIdx, []);
-      hexesByCountry.get(countryIdx).push([cx, cy]);
+  for (let cy = rowStep / 2; cy < height; cy += rowStep) {
+    const xOffset = row % 2 === 1 ? step / 2 : 0;
+    for (let cx = xOffset + step / 2; cx < width; cx += step) {
+      const votes = new Map();
+      for (const [dx, dy] of samples) {
+        const ci = countryAt(cx + dx, cy + dy);
+        if (ci !== -1) votes.set(ci, (votes.get(ci) || 0) + 1);
+      }
+      let best = -1, bestV = 0;
+      votes.forEach((v, ci) => { if (v > bestV) { best = ci; bestV = v; } });
+      if (bestV < 2) continue; // ocean, or too little land under this dot
+      if (!hexesByCountry.has(best)) hexesByCountry.set(best, []);
+      hexesByCountry.get(best).push([cx, cy]);
     }
     row++;
   }
@@ -543,12 +555,10 @@ async function renderWorldMap(container, exposureData) {
     const label = d ? `${f.properties.name} · ${d.pct.toFixed(1)}%` : f.properties.name;
     const safeLabel = label.replace(/"/g, "&quot;");
     const fill = d ? interpolatePrimaryGradient(intensityOf(d.pct)) : "var(--grey-2)";
-    const opacity = d ? 0.55 + intensityOf(d.pct) * 0.45 : 0.35;
+    const opacity = d ? 0.6 + intensityOf(d.pct) * 0.4 : 0.55;
     const cls = d ? "country-shape drill-row" : "country-shape";
     const dataAttrs = d ? ` data-drill-type="country" data-drill-id="${f.id}" tabindex="0" role="button"` : "";
-    const hexes = points.map(([x, y]) =>
-      `<polygon points="${hexPoints}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"/>`
-    ).join("");
+    const hexes = `<path d="${points.map(([x, y]) => dotPath(x, y)).join("")}"/>`;
     hexGroups.push(
       `<g class="${cls}" data-code="${f.id}" data-label="${safeLabel}" fill="${fill}" fill-opacity="${opacity.toFixed(2)}"${dataAttrs}>${hexes}</g>`
     );
