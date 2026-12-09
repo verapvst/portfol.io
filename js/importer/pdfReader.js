@@ -16,8 +16,27 @@
  * system.
  */
 
-/** Load a PDF from an ArrayBuffer. Returns a pdf.js PDFDocumentProxy. */
+let pdfLibLoading = null;
+function ensurePdfJs() {
+  if (window.pdfjsLib) return Promise.resolve();
+  if (!pdfLibLoading) {
+    const v = encodeURIComponent(window.APP_BUILD || "0");
+    pdfLibLoading = new Promise((resolve, reject) => {
+      const el = document.createElement("script");
+      el.src = `js/importer/vendor/pdf.min.js?v=${v}`;
+      el.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = `js/importer/vendor/pdf.worker.min.js?v=${v}`; resolve(); };
+      el.onerror = () => { pdfLibLoading = null; reject(new Error("Couldn't load the PDF reader.")); };
+      document.head.appendChild(el);
+    });
+  }
+  return pdfLibLoading;
+}
+
+/** Load a PDF from an ArrayBuffer. Returns a pdf.js PDFDocumentProxy.
+    pdf.js (~320 KB) is loaded the first time a PDF is actually read, not on
+    every Data Hub visit. */
 async function loadPdf(arrayBuffer) {
+  await ensurePdfJs();
   const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
   return loadingTask.promise;
 }

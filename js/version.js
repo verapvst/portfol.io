@@ -7,7 +7,7 @@
    the HTML bypassing the cache and reload once. If it still disagrees (CDN
    lag), show a notice instead of looping.
    Must be the first script on the page. */
-window.APP_BUILD = "a117ecab77";
+window.APP_BUILD = "aa7d8de8de";
 (function () {
   var meta = document.querySelector('meta[name="app-build"]');
   if (!meta || meta.content === window.APP_BUILD) return;
