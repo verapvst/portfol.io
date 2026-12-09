@@ -22,9 +22,15 @@ function walk(dir) {
 const hash = crypto.createHash("sha1");
 for (const d of ["js", "css", "vendor"]) {
   walk(path.join(root, d))
-    .filter((f) => !f.endsWith("js/version.js"))
     .sort()
-    .forEach((f) => { hash.update(path.relative(root, f)); hash.update(fs.readFileSync(f)); });
+    .forEach((f) => {
+      hash.update(path.relative(root, f));
+      let body = fs.readFileSync(f, "utf8");
+      // version.js holds the build id itself: hash it with the id blanked, so
+      // edits to its logic change the build but re-stamping stays a no-op.
+      if (f.endsWith("js/version.js")) body = body.replace(/window\.APP_BUILD = "[^"]*";/, 'window.APP_BUILD = "";');
+      hash.update(body);
+    });
 }
 const build = hash.digest("hex").slice(0, 10);
 

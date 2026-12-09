@@ -38,7 +38,9 @@ function notifyAuthListeners(onlyInitial) {
 
 async function initAuth() {
   if (!window.db) return;
+  window.pfMark && pfMark("auth:start");
   const { data } = await window.db.auth.getSession();
+  window.pfMark && pfMark("auth:ready");
   authSession = data.session;
   lastAuthUserId = authSession?.user?.id || null;
   notifyAuthListeners(true);

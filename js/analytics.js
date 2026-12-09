@@ -318,6 +318,7 @@ function computePublicMilestones(flows, inceptionDate) {
 async function getPortfolioDataLive() {
   const portfolioId = await ensurePortfolio();
   if (!portfolioId) throw new Error("No portfolio for the current user.");
+  window.pfMark && pfMark("live:portfolio-id");
 
   const [accountsRows, securitiesRows, txnRows, valRows, costRows, compositionRes] = await Promise.all([
     loadAccountsForPortfolio(portfolioId),
@@ -327,6 +328,7 @@ async function getPortfolioDataLive() {
     getCosts(portfolioId),
     window.db.from("security_details").select("security_id, alloc_stocks_pct, alloc_bonds_pct, alloc_other_pct, alloc_cash_pct, last_verified"),
   ]);
+  window.pfMark && pfMark("live:fetched");
   // Per-security asset-class split from security_details. Only used when it
   // is a complete picture (adds up to ~100%); anything partial falls back
   // to the hard-coded table / "Unclassified", never a half-filled guess.
@@ -1298,6 +1300,7 @@ async function loadPortfolioDataAuto() {
   const fresh = window.DataCache && window.DataCache.get(scope, ttl);
   if (fresh) {
     fresh.data.metadata.fromCache = { at: fresh.at };
+    window.pfMark && pfMark("data:cache-hit");
     return fresh.data;
   }
 
@@ -1317,6 +1320,7 @@ async function loadPortfolioDataAuto() {
   if (!window.db) return fail(new Error(window.dbUnavailableReason || "Database client isn't available."));
   try {
     const data = user ? await getPortfolioDataLive() : await getPortfolioDataPublic();
+    window.pfMark && pfMark(user ? "live:computed" : "public:computed");
     data.metadata.fetchedAt = new Date().toISOString();
     if (window.DataCache) window.DataCache.set(scope, data);
     return data;
@@ -1336,8 +1340,9 @@ function getPortfolioDataAuto() {
   const key = (typeof currentUser === "function" && currentUser()?.id) || "public";
   if (autoLoadInflight && autoLoadKey === key) return autoLoadInflight;
   autoLoadKey = key;
+  window.pfMark && pfMark("data:start");
   const p = loadPortfolioDataAuto()
-    .then((data) => { if (typeof showDataStatusBanner === "function") showDataStatusBanner(data.metadata); return data; })
+    .then((data) => { window.pfMark && pfMark("data:resolved"); if (typeof showDataStatusBanner === "function") showDataStatusBanner(data.metadata); return data; })
     .finally(() => { if (autoLoadInflight === p) autoLoadInflight = null; });
   autoLoadInflight = p;
   return p;

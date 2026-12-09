@@ -7,7 +7,22 @@
    the HTML bypassing the cache and reload once. If it still disagrees (CDN
    lag), show a notice instead of looping.
    Must be the first script on the page. */
-window.APP_BUILD = "c0f13f58e8";
+window.APP_BUILD = "01a7b345cc";
+/* pfMark: a named timestamp for the ?perf=1 diagnostic (js/perf.js). Costs
+   nothing when the diagnostic is off. */
+window.pfMark = function (n) { try { performance.mark("pf:" + n); } catch (e) {} };
+/* Diagnostic mode: open any page with ?perf=1 to switch it on (it stays on
+   across pages until ?perf=0). Loaded here, synchronously, so it can watch the
+   whole page load - including the requests the other scripts make. */
+(function () {
+  var on = false;
+  try {
+    var m = /[?&]perf=(\w+)/.exec(location.search);
+    if (m) { if (m[1] === "0") localStorage.removeItem("pf:perf"); else localStorage.setItem("pf:perf", "1"); }
+    on = localStorage.getItem("pf:perf") === "1";
+  } catch (e) { /* storage blocked: stay off */ }
+  if (on) document.write('<script src="js/perf.js?v=' + window.APP_BUILD + '"><\/script>');
+})();
 (function () {
   var meta = document.querySelector('meta[name="app-build"]');
   if (!meta || meta.content === window.APP_BUILD) return;
