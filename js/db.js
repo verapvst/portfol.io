@@ -9,6 +9,23 @@
 
 function $(id) { return document.getElementById(id); }
 
+/** Reads ALL rows of a query, not just the first 1000 (PostgREST's default
+    cap, which otherwise truncates silently). `build` must return a FRESH query
+    each call and end in a deterministic order (include a unique tie-breaker),
+    otherwise pages could overlap or skip rows. A second request is made only
+    when a page comes back full, so small tables cost exactly one request and
+    large ones stay complete - history calculations never see a partial series. */
+async function fetchAllRows(build, pageSize = 1000) {
+  const rows = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await build().range(from, from + pageSize - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+  return rows;
+}
+
 /** Every signed-in user needs exactly one portfolio to hang everything
     else off of. Created lazily on first visit to any CRUD page, not a
     separate "set up your portfolio" step.
@@ -152,14 +169,13 @@ async function recordValuations(rows) {
     costs.js's own newest-first table view) since every consumer here
     needs to resolve "latest row as of a date" by scanning forward. */
 async function getCosts(portfolioId) {
-  const { data, error } = await window.db
+  return fetchAllRows(() => window.db
     .from("costs")
     .select("*")
     .eq("portfolio_id", portfolioId)
     .order("date", { ascending: true })
-    .order("created_at", { ascending: true });
-  if (error) throw error;
-  return data || [];
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true }));
 }
 
 async function getRecentWeeklyCheckinDates(limit = 8) {
@@ -246,16 +262,16 @@ async function loadBrokers() {
     trading days on record returns exactly 40 rows, same "never
     interpolate the underlying data" discipline as valueOfSecurityAsOf(). */
 async function getHistoricalPrices(securityId, { from, to } = {}) {
-  let query = window.db
-    .from("daily_prices")
-    .select("date, close, adjusted_close, source, fetched_at")
-    .eq("security_id", securityId)
-    .order("date", { ascending: true });
-  if (from) query = query.gte("date", from);
-  if (to) query = query.lte("date", to);
-  const { data, error } = await query;
-  if (error) throw error;
-  return data || [];
+  return fetchAllRows(() => {
+    let query = window.db
+      .from("daily_prices")
+      .select("date, close, adjusted_close, source, fetched_at")
+      .eq("security_id", securityId)
+      .order("date", { ascending: true });
+    if (from) query = query.gte("date", from);
+    if (to) query = query.lte("date", to);
+    return query;
+  });
 }
 
 /** Nearest-prior real observation on or before `date` - never a future
@@ -321,16 +337,18 @@ async function loadBenchmarks() {
     indexValueSeries() needs the per-row identity to know exactly where
     that switch happens and never divide across it. */
 async function getBenchmarkHistory(benchmarkId, { from, to } = {}) {
-  let query = window.db
-    .from("benchmark_history")
-    .select("date, price_date, index_level, frequency, source, symbol, instrument_type, fetched_at")
-    .eq("benchmark_id", benchmarkId)
-    .order("date", { ascending: true });
-  if (from) query = query.gte("date", from);
-  if (to) query = query.lte("date", to);
-  const { data, error } = await query;
-  if (error) throw error;
-  return data || [];
+  return fetchAllRows(() => {
+    let query = window.db
+      .from("benchmark_history")
+      .select("date, price_date, index_level, frequency, source, symbol, instrument_type, fetched_at")
+      .eq("benchmark_id", benchmarkId)
+      .order("date", { ascending: true })
+      .order("symbol", { ascending: true })
+      .order("frequency", { ascending: true });
+    if (from) query = query.gte("date", from);
+    if (to) query = query.lte("date", to);
+    return query;
+  });
 }
 
 /** The benchmark-side equivalent of recordValuations() - one plain

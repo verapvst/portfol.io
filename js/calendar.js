@@ -456,19 +456,16 @@ async function loadActivityPage() {
   try {
     currentPortfolioId = await ensurePortfolio();
     const [txnRes, valRes, costRes, data] = await Promise.all([
-      window.db.from("transactions").select("*, accounts(id, name), securities(id, name)").eq("portfolio_id", currentPortfolioId).eq("voided", false).order("date", { ascending: true }),
-      window.db.from("valuations").select("*, securities(id, name)").eq("portfolio_id", currentPortfolioId).order("date", { ascending: true }),
-      window.db.from("costs").select("*, securities(id, name), accounts(id, name)").eq("portfolio_id", currentPortfolioId).order("date", { ascending: true }),
+      fetchAllRows(() => window.db.from("transactions").select("*, accounts(id, name), securities(id, name)").eq("portfolio_id", currentPortfolioId).eq("voided", false).order("date", { ascending: true }).order("id", { ascending: true })),
+      fetchAllRows(() => window.db.from("valuations").select("*, securities(id, name)").eq("portfolio_id", currentPortfolioId).order("date", { ascending: true }).order("id", { ascending: true })),
+      fetchAllRows(() => window.db.from("costs").select("*, securities(id, name), accounts(id, name)").eq("portfolio_id", currentPortfolioId).order("date", { ascending: true }).order("id", { ascending: true })),
       getPortfolioDataAuto(),
     ]);
-    if (txnRes.error) throw txnRes.error;
-    if (valRes.error) throw valRes.error;
-    if (costRes.error) throw costRes.error;
 
     setCurrentPortfolioData(data);
-    valuationRows = valRes.data || [];
+    valuationRows = valRes;
     heldSecurities = data.portfolio.holdings.filter((h) => h.type !== "Cash").map((h) => ({ id: h.id, name: h.name }));
-    allEvents = buildCalendarEvents({ transactions: txnRes.data || [], valuations: valuationRows, costs: costRes.data || [] });
+    allEvents = buildCalendarEvents({ transactions: txnRes, valuations: valuationRows, costs: costRes });
 
     // Latest BPI report on file (a snapshot - only the newest matters).
     // Fails soft: if the table can't be read, the BPI row is just hidden.

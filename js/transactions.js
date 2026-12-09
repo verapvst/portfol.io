@@ -25,13 +25,12 @@ const SECURITY_TYPES = ["Fund", "ETF", "Stock", "Bond", "Cash", "Other"];
 /* ---------- Data access ---------- */
 
 async function loadTransactions() {
-  const { data, error } = await window.db
+  transactionsCache = await fetchAllRows(() => window.db
     .from("transactions")
     .select("*, accounts(id, name), securities(id, name)")
     .eq("portfolio_id", currentPortfolioId)
-    .order("date", { ascending: false });
-  if (error) throw error;
-  transactionsCache = data || [];
+    .order("date", { ascending: false })
+    .order("id", { ascending: false }));
   return transactionsCache;
 }
 

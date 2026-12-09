@@ -323,8 +323,8 @@ async function getPortfolioDataLive() {
   const [accountsRows, securitiesRows, txnRows, valRows, costRows, compositionRes] = await Promise.all([
     loadAccountsForPortfolio(portfolioId),
     loadSecurities(),
-    window.db.from("transactions").select("*").eq("portfolio_id", portfolioId).eq("voided", false),
-    window.db.from("valuations").select("*").eq("portfolio_id", portfolioId),
+    fetchAllRows(() => window.db.from("transactions").select("*").eq("portfolio_id", portfolioId).eq("voided", false).order("date", { ascending: true }).order("id", { ascending: true })),
+    fetchAllRows(() => window.db.from("valuations").select("*").eq("portfolio_id", portfolioId).order("date", { ascending: true }).order("id", { ascending: true })),
     getCosts(portfolioId),
     window.db.from("security_details").select("security_id, alloc_stocks_pct, alloc_bonds_pct, alloc_other_pct, alloc_cash_pct, last_verified"),
   ]);
@@ -341,10 +341,8 @@ async function getPortfolioDataLive() {
       split: { Equities: parts[0], Bonds: parts[1], Alternatives: parts[2], Cash: parts[3] },
     };
   }
-  const transactionsRaw = txnRows.data || [];
-  const valuationsRaw = valRows.data || [];
-  if (txnRows.error) throw txnRows.error;
-  if (valRows.error) throw valRows.error;
+  const transactionsRaw = txnRows;
+  const valuationsRaw = valRows;
 
   const securityById = Object.fromEntries(securitiesRows.map((s) => [s.id, s]));
   const accountById = Object.fromEntries(accountsRows.map((a) => [a.id, a]));
